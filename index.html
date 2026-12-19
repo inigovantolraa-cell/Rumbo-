@@ -266,6 +266,25 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px}
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:.5px solid var(--line);font-size:15px;font-weight:600;padding:11px 18px;border-radius:22px;
   transition:.35s var(--spring);z-index:50;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+/* pantalla de inicio diaria */
+.intro{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;padding:calc(var(--sat) + 20px) 24px calc(var(--sab) + 20px);opacity:0;pointer-events:none;transition:opacity .45s var(--ease);overflow-y:auto}
+.intro.on{opacity:1;pointer-events:auto}
+.in-top{display:flex;align-items:center;gap:12px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--elev2) center/cover no-repeat;display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--t1);flex:none;overflow:hidden}
+.icon-btn .av{width:36px;height:36px;font-size:15px}
+.in-hi{font-size:15px;color:var(--t2)}
+.in-name{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.in-mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px 0}
+.in-ring{position:relative;width:236px;height:236px}
+.in-ring .gd-in{gap:0}
+.in-days{font-family:var(--rounded);font-size:76px;font-weight:700;letter-spacing:-.05em;line-height:1}
+.in-l{font-size:15px;font-weight:600;color:var(--t2);margin-top:2px}
+.in-hms{font-family:var(--rounded);font-size:17px;color:var(--t2);margin-top:6px}
+.in-q{font-size:23px;line-height:1.3;font-weight:700;letter-spacing:-.02em;margin-top:30px;max-width:440px}
+.in-f{font-size:15px;line-height:1.4;color:var(--t2);margin-top:12px;max-width:420px}
+.in-name-in{width:100%;height:52px;border-radius:14px;background:var(--elev);border:0;outline:0;color:var(--t1);font-size:17px;padding:0 16px;margin-bottom:12px}
+.prof{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:18px}
+.prof .av{width:84px;height:84px;font-size:34px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -283,6 +302,8 @@ input[type=range]{width:100%;accent-color:var(--blue);height:28px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
+<input type="file" id="photo" accept="image/*" hidden>
+<div class="intro" id="intro" role="dialog" aria-modal="true"></div>
 
 <script>
 'use strict';
@@ -366,7 +387,7 @@ const GOAL_ICONS=['plane','house','car','laptop','cap','shield','gift','star'];
 /* ================= datos ================= */
 function blank(){return{v:2,incomes:[],expenses:[],debts:[],goals:[],paid:{},
   fitness:{goal:'gain',current:null,target:null,days:5,log:[],checks:{},lifts:{},hab:{}},
-  settings:{aggr:60,gpct:50,cash:0,baseline:0,sample:false}}}
+  settings:{aggr:60,gpct:50,cash:0,baseline:0,sample:false},profile:{name:'',photo:'',lastIntro:''}}}
 function sample(){
   const T=t0(),y=T.getMonth()>=6?T.getFullYear()+1:T.getFullYear()+(T.getMonth()>4?1:0);
   return{v:2,
@@ -388,8 +409,8 @@ function sample(){
 }
 function normalize(o){const b=blank();o=o||{};const arr=k=>Array.isArray(o[k])?o[k]:[];return{...b,...o,
   incomes:arr('incomes'),expenses:arr('expenses'),debts:arr('debts'),goals:arr('goals'),paid:o.paid||{},
-  fitness:{...b.fitness,...(o.fitness||{})},settings:{...b.settings,...(o.settings||{})}}}
-function load(){try{const r=localStorage.getItem(KEY);if(r)return normalize(JSON.parse(r))}catch(e){}return sample()}
+  fitness:{...b.fitness,...(o.fitness||{})},settings:{...b.settings,...(o.settings||{})},profile:{...b.profile,...(o.profile||{})}}}
+function load(){try{const r=localStorage.getItem(KEY);if(r)return normalize(JSON.parse(r))}catch(e){}return normalize(sample())}
 let S=load();
 function save(){
   const tot=sum(S.debts,d=>d.balance);if(tot>(+S.settings.baseline||0))S.settings.baseline=tot;
@@ -583,7 +604,37 @@ const cu=(v,k='m')=>`<span data-cu="${v}" data-k="${k}">${k==='m'?mH(v):Math.rou
 function header(title,o={}){
   const T=t0();
   return`<header class="hdr"><div>${o.eyebrow?`<div class="eyebrow">${DAYSL[T.getDay()]} ${T.getDate()} de ${MONL[T.getMonth()]}</div>`:''}<h1>${title}</h1></div>
-  <div class="hdr-a">${o.plus?`<button class="icon-btn blue" data-act="${o.plus}" aria-label="Agregar">${ic('plus',20)}</button>`:''}<button class="icon-btn" data-act="settings" aria-label="Ajustes">${ic('person',20)}</button></div></header>`;
+  <div class="hdr-a">${o.plus?`<button class="icon-btn blue" data-act="${o.plus}" aria-label="Agregar">${ic('plus',20)}</button>`:''}<button class="icon-btn" data-act="settings" aria-label="Perfil y ajustes">${S.profile.photo||S.profile.name?avatarH():ic('person',20)}</button></div></header>`;
+}
+function avatarH(){const pr=S.profile;return pr.photo?`<span class="av" style="background-image:url('${pr.photo}')"></span>`:`<span class="av">${esc((pr.name||'?').trim().charAt(0).toUpperCase()||'?')}</span>`}
+/* frases propias del día: una distinta cada día, se repiten cada 30 */
+const QUOTES=['Hoy no tienes que ganar el mes. Solo tienes que ganar hoy.','Cada peso que no gastas hoy es un día menos de deuda.','La disciplina es elegir lo que quieres más sobre lo que quieres ahora.','Nadie ve los pagos que haces en silencio. Tu yo del futuro sí.',
+  'No necesitas motivación todos los días. Necesitas no romper la racha.','Lo que pagas hoy ya no te cobra intereses mañana.','Un mal día de gasto no arruina el plan. Rendirte sí.','Tu deuda no define quién eres. Lo que haces con ella, sí.',
+  'Pequeño y constante le gana a grande y de vez en cuando.','Antes de comprar algo, pregúntate si vale más que tu libertad.','Hoy toca hacer lo aburrido. Por eso funciona.','Cada tarjeta que liquidas es una cadena menos.',
+  'El plan funciona si tú no lo interrumpes.','Gastar se siente bien cinco minutos. Estar libre se siente bien siempre.','Ya empezaste. Eso es lo más difícil.','Paga primero, gasta después.',
+  'No compares tu capítulo uno con el capítulo veinte de alguien más.','La meta no es tener más. Es deber menos y vivir tranquilo.','Cada día que cumples se suma. Ninguno se pierde.','Lo que haces cuando nadie te ve es lo que te cambia.',
+  'El dinero que cuidas hoy te cuida a ti mañana.','Si hoy cuesta, es porque estás avanzando.','Tu futuro tiene más prisa que tus antojos.','Un día a la vez. Un pago a la vez.',
+  'Tu palabra contigo mismo es la que más importa cumplir.','Libre de deudas no es un sueño. Es una fecha en el calendario.','Lo difícil de hoy es lo fácil de mañana.','Constancia más que perfección.',
+  'Hoy elige al Werox de dentro de tres meses.','El mejor momento para empezar fue ayer. El segundo mejor es hoy.'];
+function dailyQuote(){const T=t0(),doy=Math.floor((T-new Date(T.getFullYear(),0,0))/864e5);let q=QUOTES[doy%QUOTES.length];
+  const n=(S.profile.name||'').trim();return q.includes('Werox')?(n?q.replace('Werox',n.split(' ')[0]):'Hoy elige a la persona que vas a ser dentro de tres meses.'):q}
+function showIntro(){
+  const p=compute(),fd=freeDate(p),pr=S.profile,hr=new Date().getHours(),greet=hr<12?'Buenos días':hr<19?'Buenas tardes':'Buenas noches',T=t0();
+  const name=(pr.name||'').trim().split(' ')[0];
+  let mid;
+  if(!p.debts.length)mid=`<div class="in-days">0</div><div class="in-l">deudas. Eres libre.</div>`;
+  else if(fd){const days=Math.max(0,diff(T,fd));
+    mid=`<div class="in-ring">${ring(236,14,[{p:p.progress,color:'#FF453A'}])}<div class="gd-in" data-cd="${iso(fd)}"><span class="cd-d in-days">${days}</span><span class="in-l">días para ser libre</span><span class="cd-hms in-hms">00:00:00</span></div></div>
+      <div class="in-f" style="margin-top:14px">${Math.round(clamp(p.progress,0,1)*100)}% pagado · terminas el ${fL(fd)}</div>`}
+  else mid=`<div class="in-f">Con tu plan actual la deuda no se termina. Revisa Deudas.</div>`;
+  const el=$('#intro');
+  el.innerHTML=`<div class="in-top">${avatarH()}<div><div class="in-hi">${greet}${name?',':''}</div><div class="in-name">${name?esc(name):`${DAYSL[T.getDay()]} ${T.getDate()} de ${MONL[T.getMonth()]}`}</div></div></div>
+    <div class="in-mid">${mid}<div class="in-q">${esc(dailyQuote())}</div>${p.debts.length?`<div class="in-f">${esc(motivation(p))}</div>`:''}</div>
+    ${name?'':`<input class="in-name-in" id="inName" placeholder="¿Cómo te llamas?" autocomplete="off" autocapitalize="words">`}
+    <button class="btn-p" id="inGo">Empezar el día</button>`;
+  el.classList.add('on');tick();animate(el);
+  $('#inGo',el).onclick=()=>{const ni=$('#inName',el);if(ni&&ni.value.trim()){pr.name=ni.value.trim().slice(0,40)}
+    pr.lastIntro=iso(t0());save();render();el.classList.remove('on')};
 }
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._);toast._=setTimeout(()=>t.classList.remove('on'),1900)}
 
@@ -955,18 +1006,25 @@ function editLift(i){
 }
 function openSettings(){
   const s=S.settings;
-  openSheet({title:'Ajustes',
-    body:`<div class="form"><div class="fr col"><div class="row"><span>Agresividad contra deudas</span><b class="r" id="agv">${s.aggr}%</b></div><input type="range" id="agr" min="40" max="95" step="5" value="${s.aggr}"></div>
+  const pr=S.profile;
+  openSheet({title:'Perfil y ajustes',
+    body:`<div class="prof"><span id="pAv">${avatarH()}</span><button class="lnk" id="pPhoto" style="font-size:15px">${pr.photo?'Cambiar foto':'Agregar foto'}</button>${pr.photo?'<button class="lnk" id="pDel" style="font-size:15px;color:var(--red)">Quitar foto</button>':''}</div>
+    <div class="form"><label class="fr"><span>Nombre</span><input id="pName" type="text" autocapitalize="words" autocomplete="off" value="${esc(pr.name)}" placeholder="Tu nombre"></label></div>
+    <div class="form"><button class="fr btn" id="pIntro"><span>Ver pantalla de inicio</span>${ic('today',20)}</button></div>
+    <div class="form"><div class="fr col"><div class="row"><span>Agresividad contra deudas</span><b class="r" id="agv">${s.aggr}%</b></div><input type="range" id="agr" min="40" max="95" step="5" value="${s.aggr}"></div>
       <div class="fr col"><div class="row"><span>Para metas</span><b class="r" id="gpv">${s.gpct??50}%</b></div><input type="range" id="gpr" min="0" max="100" step="5" value="${s.gpct??50}"></div>
       <label class="fr"><span>Saldo en cuenta hoy</span><input id="cash" type="text" inputmode="decimal" autocomplete="off" value="${s.cash||''}" placeholder="$0"></label></div>
     <p class="hint">${+s.plan?`Tienes un plan de ${s.plan} meses en Deudas, así que la agresividad no se usa. Elige "Automático" allá para volver a usarla. `:''}Del dinero libre después de fijos y mínimos, la agresividad decide cuánto va directo a la deuda con mayor interés. De lo que queda, “Para metas” decide cuánto apartas; el resto es tu gasto libre.</p>
     <div class="form"><button class="fr btn" id="exp"><span>Exportar respaldo</span>${ic('share',20)}</button><button class="fr btn" id="imp"><span>Importar respaldo</span>${ic('down',20)}</button><button class="fr btn" id="smp"><span>Cargar datos de ejemplo</span>${ic('doc',20)}</button></div>
     <button class="danger" id="wipe">Borrar todos los datos</button><p class="hint" style="margin-top:4px">Tus datos viven solo en este iPhone. Exporta un respaldo de vez en cuando.</p>`,
-    onSave:(_,sh)=>{s.aggr=+$('#agr',sh).value;s.gpct=+$('#gpr',sh).value;const c=parseNum($('#cash',sh).value);s.cash=isFinite(c)?c:0;save();render();toast('Ajustes guardados')},
+    onSave:(_,sh)=>{pr.name=$('#pName',sh).value.trim().slice(0,40);s.aggr=+$('#agr',sh).value;s.gpct=+$('#gpr',sh).value;const c=parseNum($('#cash',sh).value);s.cash=isFinite(c)?c:0;save();render();toast('Ajustes guardados')},
     onOpen:(sh,close)=>{
       $('#agr',sh).oninput=e=>$('#agv',sh).textContent=e.target.value+'%';$('#gpr',sh).oninput=e=>$('#gpv',sh).textContent=e.target.value+'%';
+      $('#pPhoto',sh).onclick=()=>$('#photo').click();
+      const pd=$('#pDel',sh);if(pd)pd.onclick=()=>{pr.photo='';save();render();close();toast('Foto quitada')};
+      $('#pIntro',sh).onclick=()=>{pr.name=$('#pName',sh).value.trim().slice(0,40);save();close();setTimeout(showIntro,350)};
       $('#exp',sh).onclick=exportData;$('#imp',sh).onclick=()=>$('#file').click();
-      $('#smp',sh).onclick=()=>{S=sample();save();render();close();toast('Datos de ejemplo cargados')};
+      $('#smp',sh).onclick=()=>{S={...normalize(sample()),profile:S.profile};save();render();close();toast('Datos de ejemplo cargados')};
       const w=$('#wipe',sh);w.onclick=()=>{if(w.dataset.c){S=blank();save();render();close();toast('Datos borrados')}else{w.dataset.c=1;w.textContent='Toca de nuevo para borrar todo'}};
     }});
 }
@@ -998,7 +1056,7 @@ document.addEventListener('click',e=>{
       const d=S.debts.find(x=>x.id===el.dataset.id),amt=d?Math.min(+el.dataset.amt||0,+d.balance):0;
       if(d)d.balance=Math.max(0,Math.round((+d.balance-amt)*100)/100);
       S.paid[k]={t:Date.now(),id:el.dataset.id,amt};S.settings.sample=false;save();render();toast(d&&+d.balance<=0.5?`${d.name} liquidada`:'Pagado');break}
-    case'clear-sample':S=blank();save();render();toast('Listo. Empieza con tus datos');break;
+    case'clear-sample':S={...blank(),profile:S.profile};save();render();toast('Listo. Empieza con tus datos');break;
     case'fgoal':S.fitness.goal=el.dataset.v;save();render();break;
     case'days':S.fitness.days=clamp((+S.fitness.days||4)+ +el.dataset.v,3,6);save();render();break;
     case'weight':editWeight();break;
@@ -1018,8 +1076,15 @@ document.addEventListener('click',e=>{
   $('#manifest').href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
 }catch(e){}})();
 
-save();render();animate($('#v-hoy'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+/* foto de perfil: se recorta cuadrada a 256 px para no llenar el almacenamiento */
+$('#photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);
+  img.onload=()=>{const c=document.createElement('canvas'),z=256,s=Math.min(img.width,img.height);c.width=c.height=z;
+    c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,z,z);URL.revokeObjectURL(u);
+    S.profile.photo=c.toDataURL('image/jpeg',.82);save();render();sheetClose&&sheetClose();toast('Foto guardada')};
+  img.onerror=()=>toast('No se pudo abrir la foto');img.src=u;e.target.value=''};
+const maybeIntro=()=>{if(S.profile.lastIntro!==iso(t0())&&!$('#intro').classList.contains('on'))showIntro()};
+save();render();animate($('#v-hoy'));maybeIntro();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();maybeIntro()}});
 </script>
 </body>
 </html>
