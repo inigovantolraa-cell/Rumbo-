@@ -420,16 +420,16 @@ function save(){
 /* ================= motor financiero ================= */
 function simulate(debts,budget,mode){
   const ds=debts.map(d=>({id:d.id,bal:+d.balance,apr:+d.apr||0,min:+d.min||0}));
-  let m=0,interest=0;const payoff={},first={};ds.forEach(d=>first[d.id]=0);
+  let m=0,interest=0;const payoff={},first={},pays=[];ds.forEach(d=>first[d.id]=0);
   while(ds.some(d=>d.bal>0.5)&&m<600){
     m++;
     ds.forEach(d=>{if(d.bal>0.5){const i=d.bal*d.apr/1200;d.bal+=i;interest+=i}});
-    let rem=budget;
+    let rem=typeof budget==='function'?budget(m):budget;const r0=rem;
     ds.forEach(d=>{if(d.bal>0.5){const p=Math.min(d.min,d.bal);d.bal-=p;rem-=p;if(m===1)first[d.id]+=p}});
     if(mode==='ava'&&rem>0.5)ds.filter(d=>d.bal>0.5).sort((a,b)=>b.apr-a.apr||a.bal-b.bal).forEach(d=>{if(rem<=0.5)return;const p=Math.min(rem,d.bal);d.bal-=p;rem-=p;if(m===1)first[d.id]+=p});
-    ds.forEach(d=>{if(d.bal<=0.5&&!payoff[d.id]){payoff[d.id]=m;d.bal=0}});
+    pays.push(r0-rem);ds.forEach(d=>{if(d.bal<=0.5&&!payoff[d.id]){payoff[d.id]=m;d.bal=0}});
   }
-  return{months:m,interest,payoff,first,done:ds.every(d=>d.bal<=0.5)};
+  return{months:m,interest,payoff,first,pays,done:ds.every(d=>d.bal<=0.5)};
 }
 const pkey=it=>`${iso(it.due)}|${it.id}|${it.type}`;
 /* Cruza cobros contra cortes y fechas límite: mínimos dentro de la ventana corte→límite en el primer día con flujo suficiente;
@@ -477,45 +477,54 @@ function weekStats(){
     return{...d,date,done,today:dk===iso(T),past:date<T}});
   return{comp,total,days};
 }
+/* ventanas de un mes a partir de hoy: lo que de verdad entra y sale en cada una (sin promedios) */
+function monthWindows(N=120){
+  const T=t0(),day=T.getDate(),out=[];
+  for(let i=0;i<N;i++){const st=onDay(T.getFullYear(),T.getMonth()+i,day),en=onDay(T.getFullYear(),T.getMonth()+i+1,day);let inc=0,fix=0;
+    for(let d=new Date(st);d<en;d.setDate(d.getDate()+1)){const L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
+      S.incomes.forEach(x=>{if(incOn(x,d))inc+=+x.amount});S.expenses.forEach(x=>{if(Math.min(+x.day,L)===dd)fix+=+x.amount})}
+    out.push({st,en,inc,fix,label:en>st?addDays(en,-1):st})}
+  return out;
+}
+/* presupuesto del mes m (1 = los próximos 30 días): mínimos + una fracción f de lo que sobra ESE mes */
+const budgetFn=(W,mins,f)=>m=>{const i=m-1<W.length?m-1:W.length-12+((m-1-W.length)%12),w=W[i];return mins+f*Math.max(0,w.inc-w.fix-mins)};
+/* la fracción más baja de tu sobrante que termina en n meses; null si ni con todo alcanza */
+function fracFor(debts,W,mins,n){
+  const ok=f=>{const s=simulate(debts,budgetFn(W,mins,f),'ava');return s.done&&s.months<=n};
+  if(!ok(1))return null;if(ok(0))return 0;let lo=0,hi=1;
+  for(let i=0;i<24;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}
+  return hi;
+}
 function compute(){
-  const debts=S.debts.filter(d=>+d.balance>0.5);
-  const inc=sum(S.incomes,incMonthly),fix=sum(S.expenses,x=>x.amount),mins=sum(debts,d=>Math.min(+d.min||0,+d.balance));
-  const surplus=inc-fix-mins,aggr=(+S.settings.aggr||60)/100,maxB=mins+Math.max(0,surplus),plan=+S.settings.plan||0;
-  let extra,budget,planInfo=null;
-  if(plan&&debts.length&&surplus>0){const need=payFor(debts,plan,maxB);budget=need==null?maxB:need;extra=budget-mins;planInfo={n:plan,tight:need==null}}
-  else{extra=surplus>0?surplus*aggr:0;budget=mins+extra}
-  const spend=surplus>0?surplus-extra:0;
+  const debts=S.debts.filter(d=>+d.balance>0.5),W=monthWindows(),w0=W[0];
+  const mins=sum(debts,d=>Math.min(+d.min||0,+d.balance)),inc=w0.inc,fix=w0.fix;
+  const surplus=inc-fix-mins,aggr=(+S.settings.aggr||60)/100,plan=+S.settings.plan||0;
+  let f=aggr,planInfo=null;
+  if(plan&&debts.length){const x=fracFor(debts,W,mins,plan);f=x==null?1:x;planInfo={n:plan,tight:x==null}}
+  const bf=budgetFn(W,mins,f),extra=surplus>0?f*surplus:0,budget=mins+extra,spend=surplus>0?surplus-extra:0;
   /* el comparativo "solo mínimos" usa solo deudas con interés: una deuda sin tasa ni mínimo nunca terminaría y rompería la cuenta */
   const intD=debts.filter(d=>+d.apr>0);
-  const ava=simulate(debts,budget,'ava'),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,total);
+  const ava=simulate(debts,bf,'ava'),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,total);
   const T=t0(),D=dim(T.getFullYear(),T.getMonth()),gpct=S.goals.length?(S.settings.gpct??50)/100:0,gBudget=spend*gpct,G=goalsInfo(gBudget),toGoals=Math.min(gBudget,G.need),free=Math.max(0,spend-toGoals);
-  return{debts,inc,fix,mins,surplus,extra,spend,budget,planInfo,maxB,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
+  return{debts,inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
     progress:base>0?1-total/base:(debts.length?0:1),saved:mn.done?Math.max(0,mn.interest-ava.interest):null,
     under:intD.filter(d=>(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,ava.first),ws:weekStats()};
 }
 function payoffDate(d,months){const day=+d.due>0?+d.due:t0().getDate(),n=nextOcc(day);return onDay(n.getFullYear(),n.getMonth()+Math.max(0,months-1),day)}
 function endDate(debts,sim){if(!debts.length||!sim.done)return null;let best=null;debts.forEach(d=>{const dt=payoffDate(d,sim.payoff[d.id]||sim.months);if(!best||dt>best)best=dt});return best}
 function freeDate(p){return endDate(p.debts,p.ava)}
-/* pago mensual mínimo (redondeado a $50) para terminar en n meses; null si ni con todo tu sobrante alcanza */
-function payFor(debts,n,max){
-  const ok=b=>{const s=simulate(debts,b,'ava');return s.done&&s.months<=n};
-  if(!ok(max))return null;let lo=sum(debts,d=>Math.min(+d.min||0,+d.balance)),hi=max;
-  if(ok(lo))return lo;
-  for(let i=0;i<32&&hi-lo>1;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}
-  return Math.min(max,Math.ceil(hi/50)*50);
-}
-/* opciones de plazo según lo que te sobra cada mes */
+/* opciones de plazo con tus ingresos reales de cada mes */
 function planOptions(p){
-  if(!p.debts.length||p.surplus<=0)return[];
-  const fast=simulate(p.debts,p.maxB,'ava');if(!fast.done)return[];
+  if(!p.debts.length)return[];
+  const fast=simulate(p.debts,budgetFn(p.W,p.mins,1),'ava');if(!fast.done)return[];
   const M=fast.months,cands=[...new Set([M,M+1,M+2,6,9,12,18,24].filter(n=>n>=M))].sort((a,b)=>a-b);
-  const out=[];
+  const out=[],s0=Math.max(0,p.surplus);
   for(const n of cands){if(out.length>=5)break;
-    const pay=n===M?p.maxB:payFor(p.debts,n,p.maxB);if(pay==null)continue;
-    if(out.length&&pay>=out[out.length-1].pay-0.5)continue;
-    const sim=simulate(p.debts,pay,'ava');
-    out.push({n:sim.months,pay,left:p.maxB-pay,int:sim.interest,end:endDate(p.debts,sim),fastest:n===M});
-    if(pay<=p.mins+0.5)break}
+    const f=n===M?1:fracFor(p.debts,p.W,p.mins,n);if(f==null)continue;
+    if(out.length&&f>=out[out.length-1].f-0.001)continue;
+    const sim=simulate(p.debts,budgetFn(p.W,p.mins,f),'ava'),pay=p.mins+f*s0;
+    out.push({n:sim.months,f,pay,left:s0-f*s0,int:sim.interest,end:endDate(p.debts,sim),fastest:n===M});
+    if(f<=0.001)break}
   return out;
 }
 function projection(p){
@@ -688,9 +697,14 @@ function renderFlujo(p){
   let run=+S.settings.cash||0;groups.forEach(g=>{run+=sum(g.items,x=>x.amt);g.bal=run});
   const shown=tlOpen?groups:groups.slice(0,5);
   let h=header('Flujo');
-  const irregular=S.incomes.some(x=>freqOf(x)!=='monthly');
-  h+=`<div class="card"><div class="k">Libre al mes después de obligaciones</div><div class="hero r ${p.surplus<0?'red':''}">${cu(p.surplus)}</div>
-    <div class="sub3"><div><span class="l">${irregular?'Ingresos (prom.)':'Ingresos'}</span><b class="green">${mH(p.inc)}</b></div><div><span class="l">Fijos</span><b>${mH(p.fix)}</b></div><div><span class="l">Mínimos</span><b>${mH(p.mins)}</b></div></div></div>`;
+  h+=`<div class="card"><div class="k">Libre en los próximos 30 días</div><div class="hero r ${p.surplus<0?'red':''}">${cu(p.surplus)}</div>
+    <div class="sub3"><div><span class="l">Ingresos</span><b class="green">${mH(p.inc)}</b></div><div><span class="l">Fijos</span><b>${mH(p.fix)}</b></div><div><span class="l">Mínimos</span><b>${mH(p.mins)}</b></div></div></div>`;
+  /* mes a mes: ingresos reales de cada mes, lo que va a deudas y lo que te queda */
+  const MW=p.W.slice(0,6),cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  h+=`<div class="sec"><h2>Mes a mes</h2></div><div class="list">${MW.map((w,i)=>{const dp=p.ava.pays[i]||0,left=w.inc-w.fix-dp;
+    return`<div class="li"><div class="main"><div class="t">${cap(MONL[w.label.getMonth()])}${i===0?' <span class="pill b">Ahora</span>':''}</div><div class="s">${w.st.getDate()} ${MON[w.st.getMonth()]} – ${w.label.getDate()} ${MON[w.label.getMonth()]} · fijos ${money(w.fix)}${dp>0.5?` · deudas ${money(dp)}`:''}</div></div>
+      <div class="v green">+${mH(w.inc)}<div class="s ${left<0?'red':'muted'}">${left<0?'faltan':'quedan'} ${money(Math.abs(left))}</div></div></div>`}).join('')}</div>
+  <p class="foot">Cada mes cuenta lo que de verdad entra ese mes, incluidos los cobros de una sola vez. El plan de deudas usa estos montos, no un promedio.</p>`;
   h+=`<div class="sec"><h2>Próximos 30 días</h2><button class="lnk" data-act="settings" style="font-size:15px">Saldo hoy ${money(+S.settings.cash||0)}</button></div><div class="list">`;
   if(!groups.length)h+=`<div class="empty">${ic('cal',34)}Agrega ingresos y gastos para ver tu calendario de dinero.</div>`;
   shown.forEach(g=>{
@@ -703,7 +717,7 @@ function renderFlujo(p){
     <div class="main"><div class="t">${esc(x.name)}</div><div class="s">${kind==='inc'?incLabel(x):`Día ${x.day} de cada mes`}</div></div><div class="v ${kind==='inc'&&!past?'green':kind==='inc'?'muted':''}">${kind==='inc'?'+':''}${mH(kind==='inc'?x.amount:-x.amount)}</div><span class="chev">${ic('chev',16)}</span></button>`};
   const nx=x=>{const d=incNext(x);return d?+d:9e15};
   const inc=[...S.incomes].sort((a,b)=>nx(a)-nx(b)),exp=[...S.expenses].sort((a,b)=>a.day-b.day);
-  h+=`<div class="sec"><h2>Ingresos</h2><button class="lnk" data-act="add-inc">Agregar</button></div><div class="list">${inc.length?inc.map(x=>row(x,'inc')).join(''):`<div class="empty">${ic('inc',34)}Agrega a tus clientes y el día en que te pagan.</div>`}</div>${irregular?`<p class="foot">Los ingresos de algunos meses cuentan como promedio mensual para tu plan. Los de una sola vez solo entran en el calendario y en tu saldo de fin de mes.</p>`:''}`;
+  h+=`<div class="sec"><h2>Ingresos</h2><button class="lnk" data-act="add-inc">Agregar</button></div><div class="list">${inc.length?inc.map(x=>row(x,'inc')).join(''):`<div class="empty">${ic('inc',34)}Agrega a tus clientes y el día en que te pagan.</div>`}</div>`;
   h+=`<div class="sec"><h2>Gastos fijos</h2><button class="lnk" data-act="add-exp">Agregar</button></div><div class="list">${exp.length?exp.map(x=>row(x,'exp')).join(''):`<div class="empty">${ic('out',34)}Renta, servicios y todo lo obligatorio.</div>`}</div>`;
   $('#v-flujo').innerHTML=h;
 }
@@ -721,12 +735,12 @@ function renderDeudas(p){
   const opts=planOptions(p),plan=+S.settings.plan||0;
   if(opts.length){
     const optRow=(o,on)=>`<button class="li" data-act="plan" data-v="${o.n}"><span class="chk ${on?'on':''}">${ic('check',16)}</span>
-      <div class="main"><div class="t">${o.n} ${o.n===1?'mes':'meses'}${o.fastest?' <span class="pill r">Lo más rápido</span>':''}</div><div class="s">Pagas ${money(o.pay)} al mes · te quedan ${money(o.left)}</div></div>
+      <div class="main"><div class="t">${o.n} ${o.n===1?'mes':'meses'}${o.fastest?' <span class="pill r">Lo más rápido</span>':''}</div><div class="s">Este mes pagas ${money(o.pay)} · te quedan ${money(o.left)}</div></div>
       <div class="v">${o.end?fMY(o.end):''}<div class="s">${money(o.int)} interés</div></div></button>`;
     h+=`<div class="sec"><h2>¿Cuándo quieres terminar?</h2></div><div class="list">${opts.map(o=>optRow(o,plan===o.n)).join('')}
       <button class="li" data-act="plan" data-v="0"><span class="chk ${!plan?'on':''}">${ic('check',16)}</span><div class="main"><div class="t">Automático</div><div class="s">Pagas el ${S.settings.aggr}% de lo que te sobra (cámbialo en Ajustes)</div></div></button></div>`;
     if(plan&&!opts.some(o=>o.n===plan))h+=`<p class="foot">${p.planInfo&&p.planInfo.tight?`<span class="red">Con tus ingresos actuales ya no alcanzas a terminar en ${plan} meses.</span> Se usa todo tu sobrante.`:`Tu plan de ${plan} meses sigue activo.`} Elige otra opción si quieres ajustarlo.</p>`;
-    else h+=`<p class="foot">Las opciones salen de lo que te sobra al mes después de fijos y mínimos. "Te quedan" es lo que tienes para gastar y para tus metas.</p>`;
+    else h+=`<p class="foot">Las opciones usan lo que de verdad entra cada mes (mira "Mes a mes" en Flujo). El pago cambia según lo que ganes ese mes; "te quedan" es para gastar y para tus metas.</p>`;
   }
   const active=[...p.debts].sort((a,b)=>b.apr-a.apr||a.balance-b.balance);
   if(active.length){
