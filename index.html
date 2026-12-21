@@ -152,22 +152,7 @@ button.li:active,.li.press:active{background:var(--elev)}
 .btn-s{width:100%;height:52px;border-radius:16px;background:var(--elev);color:var(--t1);font-size:17px;font-weight:600;text-align:center;transition:transform .2s var(--ease)}
 .btn-p:active,.btn-s:active{transform:scale(.97);opacity:.85}
 
-/* cartera de tarjetas */
-.wallet{margin:4px 0 12px;padding-top:2px}
-.wcard{position:relative;display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:214px;border-radius:20px;padding:16px 18px;border:.5px solid rgba(255,255,255,.1);
-  box-shadow:0 -6px 16px rgba(0,0,0,.45);transition:transform .3s var(--ease);text-align:left;overflow:hidden}
-.wcard+.wcard{margin-top:-156px}
-.wcard:active{transform:translateY(-4px)}
-.wc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.wc-name{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wc-bal{font-size:17px;font-weight:600}
-.wc-mid{display:flex;align-items:center;justify-content:space-between;margin-top:34px}
-.wc-chip{width:38px;height:28px;border-radius:7px;background:linear-gradient(#3A3A3C,#3A3A3C);border:.5px solid rgba(255,255,255,.14);position:relative}
-.wc-chip::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:.5px;background:rgba(255,255,255,.18)}
-.wc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:absolute;left:18px;right:18px;bottom:16px}
-.wc-l{font-size:12px;color:var(--t2)}
-.wc-v{font-family:var(--rounded);font-size:17px;font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wc-ic{width:38px;height:28px;display:grid;place-items:center;color:var(--t2)}
+/* avisos */
 .warn{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;color:#FF9F0A;margin-top:12px}
 .warn svg{flex:none;margin-top:1px}
 .fr.hide,.form.hide{display:none}
@@ -176,6 +161,40 @@ button.li:active,.li.press:active{background:var(--elev)}
 .chips button{height:36px;border-radius:10px;background:var(--elev2);font-size:14px;font-weight:600;text-align:center;transition:background .2s}
 .chips button.on{background:var(--blue)}
 .chips-h{display:flex;justify-content:space-between;padding:14px 16px 0;font-size:15px}
+
+/* progreso de deudas */
+.pb{height:10px;border-radius:5px;background:var(--elev2);overflow:hidden}
+.pb i{display:block;height:100%;border-radius:5px;background:var(--green);transition:width .9s var(--ease)}
+.pb.s{height:6px;border-radius:3px}.pb.s i{border-radius:3px}
+.pb.xl{height:16px;border-radius:8px}.pb.xl i{border-radius:8px}
+.pf{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
+.pf .l{font-size:13px;color:var(--t2)}
+.pf b{display:block;font-family:var(--rounded);font-size:20px;font-weight:700;letter-spacing:-.01em;margin-top:1px}
+.pf>div:last-child{text-align:right}
+.focus{display:block;width:100%;text-align:left}
+.focus .fn{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus .btn-s{height:44px;border-radius:14px;margin-top:16px;font-size:16px;color:var(--blue)}
+.dr{display:flex;align-items:center;gap:12px;padding:13px 0 13px 16px;position:relative;background:var(--card);cursor:pointer}
+.dr+.dr::before{content:"";position:absolute;top:0;left:56px;right:0;height:.5px;background:var(--sep)}
+.dr .rk{width:28px;height:28px;border-radius:14px;background:var(--elev);color:var(--t2);display:grid;place-items:center;font-family:var(--rounded);font-size:15px;font-weight:700;flex:none}
+.dr:first-child .rk{background:var(--green);color:#000}
+.dr .main{flex:1;min-width:0}
+.dr .t{display:flex;justify-content:space-between;gap:10px;font-size:17px;font-weight:600}
+.dr .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr .t b{font-family:var(--rounded);font-weight:600;flex:none}
+.dr .pb{margin:8px 0 6px}
+.dr .s{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--t2)}
+.grip{width:44px;align-self:stretch;display:grid;place-items:center;color:var(--t2);touch-action:none;flex:none;cursor:grab}
+.sorting .dr{transition:transform .28s var(--ease)}
+.sorting .dr.lift{transition:none;z-index:3;background:var(--elev);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.sorting .dr::before,.sorting .dr.lift .rk{transition:opacity .2s}.sorting .dr::before{opacity:0}
+.ord{padding:12px 16px 14px;border-bottom:.5px solid var(--sep)}
+.ord .seg{margin-bottom:12px}
+.ord .small{line-height:1.4}
+.dh{text-align:center;padding:6px 0 20px}
+.dh .hero{margin-top:2px}
+.rm{color:var(--t2);font-size:13px;padding:10px 0 10px 8px}
+.rm.c{color:var(--red);font-weight:600}
 
 /* metas */
 .gcard{display:flex;flex-direction:column;width:100%;background:var(--card);border-radius:22px;padding:16px;margin-bottom:12px;border:.5px solid var(--line);text-align:left}
@@ -357,6 +376,7 @@ const P={
   goal:'<path d="M5.5 20.5v-16M5.5 4.5h11l-2.2 4 2.2 4h-11"/>',
   body:'<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
   person:'<circle cx="12" cy="8.5" r="3.75"/><path d="M4.75 20c.9-3.7 3.7-5.75 7.25-5.75S18.35 16.3 19.25 20"/>',
+  grip:'<path d="M5 8.5h14M5 12h14M5 15.5h14"/>',
   plus:'<path d="M12 5.5v13M5.5 12h13"/>',
   minus:'<path d="M5.5 12h13"/>',
   chev:'<path d="m9.5 6 6 6-6 6"/>',
@@ -387,14 +407,14 @@ const GOAL_ICONS=['plane','house','car','laptop','cap','shield','gift','star'];
 /* ================= datos ================= */
 function blank(){return{v:2,incomes:[],expenses:[],debts:[],goals:[],paid:{},
   fitness:{goal:'gain',current:null,target:null,days:5,log:[],checks:{},lifts:{},hab:{}},
-  settings:{aggr:60,gpct:50,cash:0,baseline:0,sample:false},profile:{name:'',photo:'',lastIntro:''}}}
+  settings:{aggr:60,gpct:50,cash:0,baseline:0,sample:false,order:'ava',prio:[]},profile:{name:'',photo:'',lastIntro:''}}}
 function sample(){
   const T=t0(),y=T.getMonth()>=6?T.getFullYear()+1:T.getFullYear()+(T.getMonth()>4?1:0);
   return{v:2,
     incomes:[{id:uid(),name:'Agencia Norte · retainer',amount:18000,day:5},{id:uid(),name:'Clínica estética',amount:9500,day:15},{id:uid(),name:'Tienda en línea',amount:6000,day:25},
       {id:uid(),name:'Proyecto de evento',amount:12000,freq:'once',date:iso(addDays(T,18))}],
     expenses:[{id:uid(),name:'Renta',amount:9000,day:1},{id:uid(),name:'Gimnasio',amount:650,day:3},{id:uid(),name:'Luz, agua y gas',amount:950,day:10},{id:uid(),name:'Internet y celular',amount:1100,day:12},{id:uid(),name:'Suscripciones',amount:450,day:20}],
-    debts:[{id:uid(),name:'Nu',balance:7800,apr:79,min:520,cut:22,due:12},{id:uid(),name:'BBVA Azul',balance:28500,apr:62,min:1650,cut:3,due:23},{id:uid(),name:'Banamex Oro',balance:15200,apr:48,min:900,cut:15,due:5},{id:uid(),name:'Préstamo personal',kind:'loan',balance:40000,apr:32,min:2300,cut:null,due:10},{id:uid(),name:'Luis (amigo)',kind:'person',balance:3000,apr:0,min:500,cut:null,due:30}],
+    debts:[{id:uid(),name:'Nu',balance:7800,orig:12000,apr:79,min:520,cut:22,due:12},{id:uid(),name:'BBVA Azul',balance:28500,orig:34000,apr:62,min:1650,cut:3,due:23},{id:uid(),name:'Banamex Oro',balance:15200,orig:18500,apr:48,min:900,cut:15,due:5},{id:uid(),name:'Préstamo personal',kind:'loan',balance:40000,orig:60000,apr:32,min:2300,cut:null,due:10},{id:uid(),name:'Luis (amigo)',kind:'person',balance:3000,orig:5000,apr:0,min:500,cut:null,due:30}],
     goals:[
       {id:uid(),name:'Viaje a Europa',icon:'plane',target:60000,saved:18000,date:`${y}-07-01`,log:[{d:iso(addDays(T,-40)),a:10000},{d:iso(addDays(T,-10)),a:8000}]},
       {id:uid(),name:'Fondo de emergencia',icon:'shield',target:20000,saved:8000,date:`${T.getFullYear()+1}-12-01`,log:[{d:iso(addDays(T,-20)),a:8000}]}],
@@ -405,20 +425,45 @@ function sample(){
         a('Press de banca',[[25,55,8],[18,57.5,7],[11,57.5,8],[4,60,7]]);a('Sentadilla',[[21,70,8],[14,72.5,7],[7,72.5,8]]);
         a('Peso muerto rumano',[[21,60,12],[14,62.5,10],[7,62.5,12]]);a('Remo con barra',[[24,50,8],[17,52.5,8],[10,55,7],[3,55,8]]);
         a('Dominadas o jalón al pecho',[[24,55,8],[10,60,7],[3,60,8]]);a('Hip thrust',[[14,80,10],[7,85,9]]);return L})()},
-    settings:{aggr:60,gpct:50,cash:9000,baseline:105000,sample:true}};
+    settings:{aggr:60,gpct:50,cash:9000,baseline:129500,sample:true}};
 }
-function normalize(o){const b=blank();o=o||{};const arr=k=>Array.isArray(o[k])?o[k]:[];return{...b,...o,
+/* cada deuda guarda cuánto debías al empezar (orig) y sus abonos (log); las que ya existían lo recuperan de los pagos marcados */
+function fixDebt(d,paid){
+  d.balance=Math.max(0,+d.balance||0);
+  if(!Array.isArray(d.log))d.log=Object.entries(paid).filter(([,v])=>v&&typeof v==='object'&&v.id===d.id&&+v.amt>0).map(([k,v])=>({d:iso(new Date(+v.t||Date.now())),a:+v.amt,k}));
+  if(!(+d.orig>0))d.orig=d.balance+sum(d.log,l=>l.a);
+  d.orig=Math.max(+d.orig,d.balance);
+}
+const paidOf=d=>Math.max(0,(+d.orig||0)-(+d.balance||0));
+const pctOf=d=>+d.orig>0?clamp(paidOf(d)/d.orig,0,1):(+d.balance>0.5?0:1);
+/* nunca enseña 100% si todavía debes algo */
+const pctTxt=d=>{const v=pctOf(d)*100;return+d.balance>0.5?Math.min(99,Math.round(v)):100};
+const pbar=(v,c='')=>`<div class="pb ${c}"><i style="width:${v>0?Math.max(2,v*100):0}%"></i></div>`;
+function payDebt(d,amt,k){const a=Math.min(+amt||0,+d.balance);d.balance=Math.max(0,Math.round((+d.balance-a)*100)/100);d.log.push({d:iso(t0()),a,...(k?{k}:{})});return a}
+function unpay(d,i){const l=d.log[i];if(!l)return;d.balance=Math.round((+d.balance+l.a)*100)/100;d.orig=Math.max(d.orig,d.balance);d.log.splice(i,1);if(l.k)delete S.paid[l.k]}
+function normalize(o){const b=blank();o=o||{};const arr=k=>Array.isArray(o[k])?o[k].filter(x=>x&&typeof x==='object'):[];
+  arr('debts').forEach(d=>fixDebt(d,o.paid||{}));arr('goals').forEach(g=>{if(!g.date||isNaN(pDate(g.date)))g.date=iso(addDays(t0(),180))});return{...b,...o,
   incomes:arr('incomes'),expenses:arr('expenses'),debts:arr('debts'),goals:arr('goals'),paid:o.paid||{},
   fitness:{...b.fitness,...(o.fitness||{})},settings:{...b.settings,...(o.settings||{})},profile:{...b.profile,...(o.profile||{})}}}
 function load(){try{const r=localStorage.getItem(KEY);if(r)return normalize(JSON.parse(r))}catch(e){}return normalize(sample())}
 let S=load();
 function save(){
-  const tot=sum(S.debts,d=>d.balance);if(tot>(+S.settings.baseline||0))S.settings.baseline=tot;
+  const tot=sum(S.debts,d=>d.orig);if(tot>(+S.settings.baseline||0))S.settings.baseline=tot;
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar')}
 }
 
 /* ================= motor financiero ================= */
-function simulate(debts,budget,mode){
+/* a quién le toca primero el dinero extra: ava = tasa más alta, snow = la más chica, custom = tu orden */
+const ORDERS=[['ava','Menos interés'],['snow','Más chica'],['custom','Mi orden']];
+function ordered(debts,how=S.settings.order){
+  const ava=(a,b)=>(+b.apr||0)-(+a.apr||0)||a.balance-b.balance,L=[...debts].sort(ava);
+  if(how==='snow')return L.sort((a,b)=>a.balance-b.balance||ava(a,b));
+  if(how==='custom'){const pr=S.settings.prio||[],ix=d=>{const i=pr.indexOf(d.id);return i<0?1e6:i};return L.sort((a,b)=>ix(a)-ix(b)||ava(a,b))}
+  return L;
+}
+function setOrder(ids){S.settings.order='custom';S.settings.prio=ids;save()}
+function simulate(debts,budget,mode,how){
+  const rk={};if(mode==='ava')ordered(debts,how).forEach((d,i)=>rk[d.id]=i);
   const ds=debts.map(d=>({id:d.id,bal:+d.balance,apr:+d.apr||0,min:+d.min||0}));
   let m=0,interest=0;const payoff={},first={},pays=[];ds.forEach(d=>first[d.id]=0);
   while(ds.some(d=>d.bal>0.5)&&m<600){
@@ -426,14 +471,15 @@ function simulate(debts,budget,mode){
     ds.forEach(d=>{if(d.bal>0.5){const i=d.bal*d.apr/1200;d.bal+=i;interest+=i}});
     let rem=typeof budget==='function'?budget(m):budget;const r0=rem;
     ds.forEach(d=>{if(d.bal>0.5){const p=Math.min(d.min,d.bal);d.bal-=p;rem-=p;if(m===1)first[d.id]+=p}});
-    if(mode==='ava'&&rem>0.5)ds.filter(d=>d.bal>0.5).sort((a,b)=>b.apr-a.apr||a.bal-b.bal).forEach(d=>{if(rem<=0.5)return;const p=Math.min(rem,d.bal);d.bal-=p;rem-=p;if(m===1)first[d.id]+=p});
+    if(mode==='ava'&&rem>0.5)ds.filter(d=>d.bal>0.5).sort((a,b)=>rk[a.id]-rk[b.id]).forEach(d=>{if(rem<=0.5)return;const p=Math.min(rem,d.bal);d.bal-=p;rem-=p;if(m===1)first[d.id]+=p});
     pays.push(r0-rem);ds.forEach(d=>{if(d.bal<=0.5&&!payoff[d.id]){payoff[d.id]=m;d.bal=0}});
   }
   return{months:m,interest,payoff,first,pays,done:ds.every(d=>d.bal<=0.5)};
 }
-const pkey=it=>`${iso(it.due)}|${it.id}|${it.type}`;
+/* sin día de pago no hay fecha límite: se identifica por mes (antes esto rompía toda la app) */
+const pkey=it=>`${it.due?iso(it.due):iso(t0()).slice(0,7)}|${it.id}|${it.type}`;
 /* Cruza cobros contra cortes y fechas límite: mínimos dentro de la ventana corte→límite en el primer día con flujo suficiente;
-   extra avalancha a la tasa más alta en el primer día posible (idealmente antes del corte). */
+   el extra va a la primera de tu orden en el primer día posible (idealmente antes del corte). */
 function schedule(debts,first){
   const T=t0(),N=36,flow=Array(N).fill(0);
   for(let k=0;k<N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
@@ -449,7 +495,7 @@ function schedule(debts,first){
     let t=-1;for(let k=ws;k<=dl;k++){if(avail(k)>=a){t=k;break}}
     const ok=t>=0;if(!ok)t=dl;pay[t]+=a;items.push({id:d.id,name:d.name,type:'min',amount:a,date:addDays(T,t),due,ok});
   });
-  [...debts].sort((a,b)=>b.apr-a.apr||a.balance-b.balance).forEach(d=>{
+  ordered(debts).forEach(d=>{
     const a=(first[d.id]||0)-(+d.due>0?Math.min(+d.min||0,+d.balance):0);if(a<1)return;
     const cut=+d.cut>0?nextOcc(+d.cut,T):null,pref=cut?diff(T,cut):-1;
     let t=-1;for(let k=0;k<N;k++){if(avail(k)>=a){t=k;break}}
@@ -504,9 +550,9 @@ function compute(){
   const bf=budgetFn(W,mins,f),extra=surplus>0?f*surplus:0,budget=mins+extra,spend=surplus>0?surplus-extra:0;
   /* el comparativo "solo mínimos" usa solo deudas con interés: una deuda sin tasa ni mínimo nunca terminaría y rompería la cuenta */
   const intD=debts.filter(d=>+d.apr>0);
-  const ava=simulate(debts,bf,'ava'),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,total);
+  const ava=simulate(debts,bf,'ava'),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,sum(S.debts,d=>d.orig),total),cheap=S.settings.order==='ava'?ava:simulate(debts,bf,'ava','ava');
   const T=t0(),D=dim(T.getFullYear(),T.getMonth()),gpct=S.goals.length?(S.settings.gpct??50)/100:0,gBudget=spend*gpct,G=goalsInfo(gBudget),toGoals=Math.min(gBudget,G.need),free=Math.max(0,spend-toGoals);
-  return{debts,inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
+  return{debts,base,cheap,list:ordered(debts),inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
     progress:base>0?1-total/base:(debts.length?0:1),saved:mn.done?Math.max(0,mn.interest-ava.interest):null,
     under:intD.filter(d=>(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,ava.first),ws:weekStats()};
 }
@@ -538,9 +584,9 @@ function motivation(p){
   const T=t0(),doy=Math.floor((T-new Date(T.getFullYear(),0,0))/864e5),pct=Math.round(p.progress*100),mo=p.ava.months;let L;
   if(!p.debts.length)L=['Cero deudas. El trabajo ahora es no volver. Lo que antes pagabas, ahórralo.','Sin deuda, cada peso trabaja para ti. Decide a dónde va antes de gastarlo.'];
   else if(p.surplus<0)L=['Tus obligaciones superan tus ingresos. Hoy toca recortar un fijo o subir un ingreso. No hay otra salida.'];
-  else if(pct<10)L=[`Empiezas con ${money(p.total)} en contra. El primer mes es el más difícil: no lo negocies.`,'La avalancha funciona si no la interrumpes. Paga primero, gasta después.',`Tu límite esta semana es ${money(p.week)}. Respétalo y lo demás se acomoda.`];
-  else if(pct<40)L=[`Llevas ${pct}% pagado. Ya demostraste que puedes; ahora toca repetirlo.`,`Faltan ${mo} meses. Un mes sin excepciones vale más que tres a medias.`,'La tarjeta con más interés es tu único objetivo. A las demás, mínimos.'];
-  else if(pct<75)L=[`${pct}% pagado. Ya pasaste la parte más pesada.`,`Estás a ${mo} meses. No es momento de premiarte con deuda nueva.`,'Cada tarjeta liquidada libera su mínimo para la siguiente. Esto se acelera.'];
+  else if(pct<10)L=[`Empiezas con ${money(p.total)} en contra. El primer mes es el más difícil: no lo negocies.`,'El plan funciona si no lo interrumpes. Paga primero, gasta después.',`Tu límite esta semana es ${money(p.week)}. Respétalo y lo demás se acomoda.`];
+  else if(pct<40)L=[`Llevas ${pct}% pagado. Ya demostraste que puedes; ahora toca repetirlo.`,`${mo===1?'Falta 1 mes':`Faltan ${mo} meses`}. Un mes sin excepciones vale más que tres a medias.`,`${p.list[0].name} es tu único objetivo. A las demás, mínimos.`];
+  else if(pct<75)L=[`${pct}% pagado. Ya pasaste la parte más pesada.`,`Estás a ${mo} ${mo===1?'mes':'meses'}. No es momento de premiarte con deuda nueva.`,'Cada tarjeta liquidada libera su mínimo para la siguiente. Esto se acelera.'];
   else L=[`${pct}% pagado. ${mo===1?'Queda 1 mes':`Quedan ${mo} meses`}. Cierra fuerte.`,'Ya casi. Aquí es donde la mayoría recae. Tú no.'];
   const g=p.G.list.filter(x=>!x.done).sort((a,b)=>a.days-b.days)[0];
   if(g)L=L.concat([`Faltan ${g.days} días para ${g.g.name}. Cada compra que no haces hoy es parte de ese viaje.`]);
@@ -692,7 +738,7 @@ function renderFlujo(p){
   for(let k=0;k<N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
     S.incomes.forEach(x=>{if(incOn(x,d))ev.push({k,d,name:x.name,amt:+x.amount,type:'inc',sub:freqOf(x)==='once'?'Cobro único':'Cobro'})});
     S.expenses.forEach(x=>{if(Math.min(+x.day,L)===dd)ev.push({k,d,name:x.name,amt:-x.amount,type:'exp',sub:'Gasto fijo'})})}
-  p.sched.forEach(it=>{const k=diff(T,it.date);if(k<N&&!S.paid[pkey(it)])ev.push({k,d:it.date,name:it.name,amt:-it.amount,type:'debt',sub:it.type==='min'?'Pago mínimo':'Extra avalancha'})});
+  p.sched.forEach(it=>{const k=diff(T,it.date);if(k<N&&!S.paid[pkey(it)])ev.push({k,d:it.date,name:it.name,amt:-it.amount,type:'debt',sub:it.type==='min'?'Pago mínimo':'Abono extra'})});
   const groups=[];ev.sort((a,b)=>a.k-b.k||b.amt-a.amt).forEach(e=>{let g=groups[groups.length-1];if(!g||g.k!==e.k){g={k:e.k,d:e.d,items:[]};groups.push(g)}g.items.push(e)});
   let run=+S.settings.cash||0;groups.forEach(g=>{run+=sum(g.items,x=>x.amt);g.bal=run});
   const shown=tlOpen?groups:groups.slice(0,5);
@@ -723,15 +769,27 @@ function renderFlujo(p){
 }
 
 /* ================= Deudas ================= */
-const CARD_BG=['#1C1C1E','#232326','#29292C','#2E2E31','#333336'];
 function renderDeudas(p){
   const fd=freeDate(p);let h=header('Deudas',{plus:'add-debt'});
   h+=`<div class="card"><div class="k">Deuda total</div><div class="hero r">${cu(p.total)}</div>
     <div class="sub3"><div><span class="l">Pago al mes</span><b>${mH(p.budget)}</b></div>${p.saved!=null&&p.saved>0.5?`<div><span class="l">Interés ahorrado</span><b class="green">+${mH(p.saved)}</b></div>`:`<div><span class="l">Interés a pagar</span><b>${p.ava.done?mH(p.ava.interest):'—'}</b></div>`}<div><span class="l">Libre en</span><b>${p.debts.length?(p.ava.done?`${p.ava.months} m`:'—'):'0 m'}</b></div></div>
-    ${p.debts.length?(p.ava.done?`<div class="bar"><i style="width:${Math.round(clamp(p.progress,0,1)*100)}%;background:var(--red)"></i></div><div class="row small" style="margin-top:8px"><span>${Math.round(clamp(p.progress,0,1)*100)}% pagado</span><span>${fd?fL(fd):''}</span></div>`
+    ${p.debts.length?(p.ava.done?`<div style="margin-top:16px">${pbar(clamp(p.progress,0,1))}</div><div class="row small" style="margin-top:8px"><span>Llevas ${money(p.base-p.total)} · ${Math.min(99,Math.round(clamp(p.progress,0,1)*100))}%</span><span>${fd?fL(fd):''}</span></div>`
       :`<div class="alert" style="margin-top:14px">${ic('alert',18)}<div>Con este pago la deuda no se liquida. Sube la agresividad en Ajustes o recorta fijos.</div></div>`):''}
     ${p.under.map(u=>`<div class="warn">${ic('alert',16)}<div>El mínimo de ${esc(u.d.name)} no cubre su interés (unos ${money(u.int)} al mes). Si solo pagas el mínimo, esa deuda crece.</div></div>`).join('')}
   </div>`;
+  const L=p.list,liq=d=>{const mo=p.ava.payoff[d.id];return mo?fMY(payoffDate(d,mo)):'—'};
+  if(L.length){const d=L[0];
+    h+=`<div class="card focus tap" data-act="debt" data-id="${d.id}" role="button"><div class="row"><div class="k">${L.length>1?'Vas por esta':'Tu deuda'}</div><span class="pill g">${pctTxt(d)}% pagado</span></div>
+      <div class="fn">${esc(d.name)}</div><div style="margin-top:14px">${pbar(pctOf(d),'xl')}</div>
+      <div class="pf"><div><span class="l">Llevas pagado</span><b class="green">${mH(paidOf(d))}</b></div><div><span class="l">Te falta</span><b>${mH(d.balance)}</b></div></div>
+      <button class="btn-s" data-act="pay-debt" data-id="${d.id}">Abonar</button></div>`;
+  }else h+=`<div class="card"><div class="empty">${ic('card',36)}Agrega tus tarjetas y créditos. Tú eliges cuál pagar primero.</div></div>`;
+  if(L.length>1){const how=S.settings.order,oi=Math.max(0,ORDERS.findIndex(o=>o[0]===how)),more=p.ava.interest-p.cheap.interest;
+    const why={ava:'Primero la de tasa más alta. Es la que menos intereses te cobra.',snow:'Primero la más chica, para liquidar una pronto.',custom:'Arrastra para decidir cuál va primero.'}[how]||'';
+    const cost=!p.ava.done||how==='ava'?'':more>1?` Pagas ${money(more)} más de interés que con "Menos interés".`:' No te cuesta interés extra.';
+    h+=`<div class="sec"><h2>¿Cuál pagas primero?</h2></div><div class="list"><div class="ord"><div class="seg" style="--n:3"><span class="knob" style="transform:translateX(${oi*100}%)"></span>${ORDERS.map(([v,l])=>`<button data-act="order" data-v="${v}">${l}</button>`).join('')}</div><div class="small">${why}${cost}</div></div>
+      <div id="sort">${L.map((d,i)=>`<div class="dr" data-act="debt" data-id="${d.id}" role="button"><span class="rk">${i+1}</span><div class="main"><div class="t"><span>${esc(d.name)}</span><b>${mH(d.balance)}</b></div>${pbar(pctOf(d),'s')}<div class="s"><span>${pctTxt(d)}% pagado</span><span>Liquidas ${liq(d)}</span></div></div><span class="grip" data-grip aria-label="Mover">${ic('grip',22)}</span></div>`).join('')}</div></div>`;
+  }
   const opts=planOptions(p),plan=+S.settings.plan||0;
   if(opts.length){
     const optRow=(o,on)=>`<button class="li" data-act="plan" data-v="${o.n}"><span class="chk ${on?'on':''}">${ic('check',16)}</span>
@@ -742,28 +800,16 @@ function renderDeudas(p){
     if(plan&&!opts.some(o=>o.n===plan))h+=`<p class="foot">${p.planInfo&&p.planInfo.tight?`<span class="red">Con tus ingresos actuales ya no alcanzas a terminar en ${plan} meses.</span> Se usa todo tu sobrante.`:`Tu plan de ${plan} meses sigue activo.`} Elige otra opción si quieres ajustarlo.</p>`;
     else h+=`<p class="foot">Las opciones usan lo que de verdad entra cada mes (mira "Mes a mes" en Flujo). El pago cambia según lo que ganes ese mes; "te quedan" es para gastar y para tus metas.</p>`;
   }
-  const active=[...p.debts].sort((a,b)=>b.apr-a.apr||a.balance-b.balance);
-  if(active.length){
-    const stack=[...active].reverse();
-    h+=`<div class="sec"><h2>${active.every(d=>dKind(d)==='card')?'Tarjetas':'Tus deudas'}</h2><span class="small">Orden avalancha</span></div><div class="wallet">`;
-    h+=stack.map((d,i)=>{const rank=active.indexOf(d),mo=p.ava.payoff[d.id],front=i===stack.length-1;
-      return`<button class="wcard" data-act="edit-debt" data-id="${d.id}" style="background:${CARD_BG[(stack.length-1-i)%CARD_BG.length]}">
-        <div class="wc-top"><span class="wc-name">${esc(d.name)}</span><span class="wc-bal r">${mH(d.balance)}</span></div>
-        <div class="wc-mid">${dKind(d)==='card'?'<span class="wc-chip"></span>':`<span class="wc-ic">${ic(dKind(d)==='person'?'person':'doc',24)}</span>`}${rank===0?'<span class="pill g">Objetivo</span>':`<span class="pill">Prioridad ${rank+1}</span>`}</div>
-        <div class="wc-grid"><div><div class="wc-l">${+d.apr>0?'Tasa anual':'Interés'}</div><div class="wc-v">${+d.apr>0?`${kgs(d.apr)}%`:'Sin interés'}</div></div><div><div class="wc-l">Este mes</div><div class="wc-v">${mH(p.ava.first[d.id]||0)}</div></div><div><div class="wc-l">Liquidas</div><div class="wc-v">${mo?fMY(payoffDate(d,mo)):'—'}</div></div></div>
-      </button>`}).join('');
-    h+=`</div>`;
-  }else h+=`<div class="card"><div class="empty">${ic('card',36)}Agrega tus tarjetas y créditos. Rumbo arma el orden de pago por ti.</div></div>`;
   if(p.sched.length){
     h+=`<div class="sec"><h2>Pagos de este ciclo</h2></div><div class="list">`;
     h+=p.sched.map(it=>{const k=pkey(it),pd=S.paid[k],on=!!pd,amt=pd&&typeof pd==='object'?pd.amt:it.amount;
-      const sub=on?'Pagado · ya se restó del saldo':!it.ok?`<span class="red">Flujo insuficiente${it.due?` antes del ${fD(it.due)}`:' en los próximos días'}</span>`:it.type==='min'?`Mínimo · límite ${fD(it.due)}`:`${it.type==='extra'&&!(+(S.debts.find(d=>d.id===it.id)||{}).due>0)?'Abono':'Extra avalancha'}${it.beforeCut?` · antes del corte`:''}`;
+      const sub=on?'Pagado · ya se restó del saldo':!it.ok?`<span class="red">Flujo insuficiente${it.due?` antes del ${fD(it.due)}`:' en los próximos días'}</span>`:it.type==='min'?`Mínimo · límite ${fD(it.due)}`:`${it.type==='extra'&&!(+(S.debts.find(d=>d.id===it.id)||{}).due>0)?'Abono':'Abono extra'}${it.beforeCut?` · antes del corte`:''}`;
       return`<div class="li ${on?'done':''}"><button class="chk ${on?'on':''}" data-act="paid" data-k="${esc(k)}" data-id="${it.id}" data-amt="${Math.round(it.amount)}" aria-label="Marcar pagado">${ic('check',16)}</button>
         <div class="main"><div class="t">${esc(it.name)}</div><div class="s">${sub}</div></div><div class="v">${mH(amt)}<div class="s">${it.ok?fD(it.date):''}</div></div></div>`}).join('');
-    h+=`</div><p class="foot">Los mínimos caen entre el corte y la fecha límite, el primer día en que tus cobros alcanzan. Todo el extra va a la tasa más alta. Al marcar un pago, se resta del saldo de esa deuda.</p>`;
+    h+=`</div><p class="foot">Los mínimos caen entre el corte y la fecha límite, el primer día en que tus cobros alcanzan. Todo el extra va a la primera de tu orden. Al marcar un pago, se resta del saldo de esa deuda.</p>`;
   }
   const paidOff=S.debts.filter(d=>+d.balance<=0.5);
-  if(paidOff.length)h+=`<div class="sec"><h2>Liquidadas</h2></div><div class="list">${paidOff.map(d=>`<button class="li has-ic" data-act="edit-debt" data-id="${d.id}"><span class="cic g">${ic('check',17)}</span><div class="main"><div class="t">${esc(d.name)}</div></div><span class="chev">${ic('chev',16)}</span></button>`).join('')}</div>`;
+  if(paidOff.length)h+=`<div class="sec"><h2>Liquidadas</h2></div><div class="list">${paidOff.map(d=>`<button class="li has-ic" data-act="debt" data-id="${d.id}"><span class="cic g">${ic('check',17)}</span><div class="main"><div class="t">${esc(d.name)}</div><div class="s">Pagaste ${money(paidOf(d))}</div></div><span class="chev">${ic('chev',16)}</span></button>`).join('')}</div>`;
   $('#v-deudas').innerHTML=h;
 }
 
@@ -844,8 +890,19 @@ function animate(view){
   view.querySelectorAll('[data-cu]').forEach(el=>{const v=+el.dataset.cu,k=el.dataset.k,st=performance.now(),D=900;
     const f=now=>{const q=Math.min(1,(now-st)/D),e=1-Math.pow(1-q,4),x=v*e;el.innerHTML=k==='m'?mH(x):Math.round(x);if(q<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
   view.querySelectorAll('.rg').forEach(el=>{const t=el.style.strokeDashoffset;el.style.transition='none';el.style.strokeDashoffset=el.dataset.c;el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.strokeDashoffset=t)});
+  view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
-function render(){const p=compute();renderHoy(p);renderFlujo(p);renderDeudas(p);renderMetas(p);renderFisico(p);tick();return p}
+/* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
+const VERSION='2.0 · 21 dic 2026';
+let lastErr='';
+function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
+  return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
+    <p class="small" style="margin:12px 0 16px;word-break:break-word">${esc(e&&e.message||e)}</p><div class="btns" style="margin:0"><button class="btn-p" data-act="copy-err">Copiar error</button><button class="btn-s" data-act="export">Exportar respaldo</button></div></div>`}
+function render(){
+  const V=[['hoy','Hoy',renderHoy],['flujo','Flujo',renderFlujo],['deudas','Deudas',renderDeudas],['metas','Metas',renderMetas],['fisico','Físico',renderFisico]];
+  let p=null,ce=null;try{p=compute()}catch(e){ce=e}
+  V.forEach(([k,t,f])=>{try{if(ce)throw ce;f(p)}catch(e){$('#v-'+k).innerHTML=errCard(t,e)}});
+  try{tick()}catch(e){}return p}
 function go(i){
   if(i===cur){window.scrollTo({top:0,behavior:'smooth'});return}
   const prev=$(`#v-${TABS[cur][0]}`),next=$(`#v-${TABS[i][0]}`);
@@ -920,7 +977,7 @@ $('#scrim').onclick=()=>sheetClose&&sheetClose();
 const F={
   inc:[{key:'name',label:'Cliente o fuente',type:'text',req:1,ph:'Nombre'},{key:'amount',label:'Monto',type:'money',req:1,min:1,ph:'$0'},{key:'day',label:'Día de pago',type:'day',req:1,min:1,max:31,ph:'1–31'},{key:'date',label:'Fecha',type:'date',req:1}],
   exp:[{key:'name',label:'Concepto',type:'text',req:1,ph:'Renta, luz…'},{key:'amount',label:'Monto mensual',type:'money',req:1,min:1,ph:'$0'},{key:'day',label:'Día de pago',type:'day',req:1,min:1,max:31,ph:'1–31'}],
-  debt:[{key:'name',label:'Banco o nombre',type:'text',req:1,ph:'Tarjeta'},{key:'balance',label:'Saldo actual',type:'money',req:1,min:0,ph:'$0'},{key:'apr',label:'Tasa anual %',type:'pct',min:0,max:300,ph:'0%'},{key:'min',label:'Pago mínimo',type:'money',min:0,ph:'$0'},{key:'cut',label:'Día de corte',type:'day',min:1,max:31,ph:'1–31'},{key:'due',label:'Día límite',type:'day',min:1,max:31,ph:'1–31'}],
+  debt:[{key:'name',label:'Banco o nombre',type:'text',req:1,ph:'Tarjeta'},{key:'balance',label:'Saldo actual',type:'money',req:1,min:0,ph:'$0'},{key:'orig',label:'Debías al inicio',type:'money',min:0,ph:'Opcional'},{key:'apr',label:'Tasa anual %',type:'pct',min:0,max:300,ph:'0%'},{key:'min',label:'Pago mínimo',type:'money',min:0,ph:'$0'},{key:'cut',label:'Día de corte',type:'day',min:1,max:31,ph:'1–31'},{key:'due',label:'Día límite',type:'day',min:1,max:31,ph:'1–31'}],
   goal:[{key:'name',label:'Meta',type:'text',req:1,ph:'Viaje a Europa'},{key:'target',label:'Cuánto necesitas',type:'money',req:1,min:1,ph:'$0'},{key:'saved',label:'Ya tienes',type:'money',min:0,ph:'$0'},{key:'date',label:'Fecha',type:'date',req:1},{key:'icon',type:'icons'}]
 };
 const COLL={inc:'incomes',exp:'expenses',debt:'debts',goal:'goals'};
@@ -928,9 +985,6 @@ const TITLES={inc:['Nuevo ingreso','Editar ingreso'],exp:['Nuevo gasto fijo','Ed
 function editItem(kind,id){
   const arr=S[COLL[kind]],item=id?arr.find(x=>x.id===id):null;
   let top='';
-  if(kind==='debt'&&item&&+item.balance>0.5){const p=compute(),mo=p.ava.payoff[item.id],rank=[...p.debts].sort((a,b)=>b.apr-a.apr||a.balance-b.balance).findIndex(d=>d.id===item.id);
-    top=`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Prioridad</span><b>${rank===0?'Objetivo':rank+1}</b></div><div class="stat"><span class="l">Este mes</span><b>${mH(p.ava.first[item.id]||0)}</b></div><div class="stat"><span class="l">Liquidas en</span><b>${mo?`${mo} ${mo===1?'mes':'meses'}`:'—'}</b></div><div class="stat"><span class="l">Fecha</span><b>${mo?fMY(payoffDate(item,mo)):'—'}</b></div></div>`;
-    const u=p.under.find(z=>z.d.id===item.id);if(u)top+=`<div class="warn" style="margin:0 4px 16px">${ic('alert',16)}<div>Tu mínimo no cubre el interés del mes (unos ${money(u.int)}). Paga más que eso o la deuda crece.</div></div>`}
   const def=kind==='goal'&&!item?{date:iso(addDays(t0(),180)),icon:'plane'}:kind==='inc'&&!item?{date:iso(t0())}:{};
   const data={...def,...(item||{})};
   if(kind==='inc'&&!data.date)data.date=iso(t0());
@@ -943,7 +997,7 @@ function editItem(kind,id){
       setLabel(sh,'name',k==='person'?'¿A quién le debes?':'Banco o nombre');$('[name=name]',sh).placeholder=k==='person'?'Nombre':k==='loan'?'Banco o financiera':'Tarjeta';
       setLabel(sh,'min',k==='card'?'Pago mínimo':k==='loan'?'Pago mensual':'Pago al mes (opcional)');
       setLabel(sh,'due',k==='person'?'Día de pago (opcional)':'Día límite');
-      const h=$('.hint',sh);if(h)h.textContent=k==='card'?'Usa la tasa anual de tu estado de cuenta. Si es a meses sin intereses, pon 0.':k==='loan'?'Si el préstamo no cobra interés, deja la tasa vacía.':'Sin interés. Si acordaron pagos, pon cuánto y qué día; si no, Rumbo le abona con lo que sobre.'};
+      const h=$('.hint',sh);if(h)h.textContent=k==='card'?'Usa la tasa anual de tu estado de cuenta. Si es a meses sin intereses, pon 0.':k==='loan'?'Si el préstamo no cobra interés, deja la tasa vacía.':'Sin interés. Si acordaron pagos, pon cuánto y qué día; si no, Rumbo le abona con lo que sobre.';if(h)h.textContent+=' En "Debías al inicio" pon la deuda original para que la barra cuente lo que ya pagaste.'};
       g.addEventListener('change',apply);apply()};
   }
   if(kind==='inc'){
@@ -967,12 +1021,37 @@ function editItem(kind,id){
         else delete v.months;
         if(f==='once')v.day=null;else v.date=null;
         if(item){delete item.months}}
+      if(kind==='debt'){const was=item?+item.orig:0;v.orig=Math.max(+v.orig||(item?v.balance+sum(item.log,l=>l.a):0),v.balance);
+        S.settings.baseline=Math.max(0,(+S.settings.baseline||0)+v.orig-was);if(!item)v.log=[]}
       if(kind==='goal'&&v.date&&pDate(v.date)<=t0())return toast('Elige una fecha futura'),false;
       if(kind==='goal')v.saved=v.saved||0;
       if(item){if(kind==='goal'&&v.saved!==item.saved){item.log=item.log||[];item.log.push({d:iso(t0()),a:v.saved-(+item.saved||0)})}Object.assign(item,v)}
       else arr.push({id:uid(),...v,...(kind==='goal'?{log:v.saved?[{d:iso(t0()),a:v.saved}]:[]}:{})});
       S.settings.sample=false;save();render();toast('Guardado')},
-    onDelete:item?()=>{S[COLL[kind]]=arr.filter(x=>x.id!==id);save();render();toast('Eliminado')}:null});
+    onDelete:item?()=>{if(kind==='debt'&&+item.balance>0.5)S.settings.baseline=Math.max(0,(+S.settings.baseline||0)-item.orig);S[COLL[kind]]=arr.filter(x=>x.id!==id);save();render();toast('Eliminado')}:null});
+}
+function debtDetail(id){
+  const d=S.debts.find(z=>z.id===id);if(!d)return;const p=compute(),done=+d.balance<=0.5,rank=p.list.findIndex(z=>z.id===id),mo=p.ava.payoff[id],u=p.under.find(z=>z.d.id===id);
+  const hist=d.log.map((l,i)=>({...l,i})).reverse().slice(0,12);
+  openSheet({title:d.name,
+    body:`<div class="dh"><div class="small">${done?'Liquidada':'Te falta'}</div><div class="hero r ${done?'green':''}">${mH(done?0:d.balance)}</div>
+        <div style="margin:18px 0 0">${pbar(pctOf(d),'xl')}</div>
+        <div class="pf" style="text-align:left"><div><span class="l">Llevas pagado</span><b class="green">${mH(paidOf(d))}</b></div><div style="text-align:center"><span class="l">Avance</span><b>${pctTxt(d)}%</b></div><div><span class="l">Debías</span><b>${mH(d.orig)}</b></div></div></div>
+      ${done?'':`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Lugar en tu orden</span><b>${rank+1} de ${p.list.length}</b></div><div class="stat"><span class="l">Este mes</span><b>${mH(p.ava.first[id]||0)}</b></div><div class="stat"><span class="l">Liquidas</span><b>${mo?fMY(payoffDate(d,mo)):'—'}</b></div><div class="stat"><span class="l">Tasa anual</span><b>${+d.apr>0?kgs(d.apr)+'%':'Sin interés'}</b></div></div>`}
+      ${u?`<div class="warn" style="margin:0 4px 16px">${ic('alert',16)}<div>Tu mínimo no cubre el interés del mes (unos ${money(u.int)}). Paga más que eso o la deuda crece.</div></div>`:''}
+      <div class="btns">${done?'':'<button class="btn-p" id="dPay">Abonar</button>'}${!done&&rank>0?'<button class="btn-s" id="dTop">Pagar esta primero</button>':''}<button class="btn-s" id="dEdit">Editar deuda</button></div>
+      ${hist.length?`<div class="grp" style="padding:0 4px 8px">Abonos</div><div class="form">${hist.map(l=>`<div class="li"><span class="cic g">${ic('check',17)}</span><div class="main"><div class="t r"><span>${mH(l.a)}</span></div><div class="s">${fD(pDate(l.d))}</div></div><button class="rm" data-rm="${l.i}">Quitar</button></div>`).join('')}</div>`:''}`,
+    onOpen:sh=>{animate(sh);const on=(q,f)=>{const b=$(q,sh);if(b)b.onclick=f};
+      on('#dPay',()=>payDebtSheet(id));on('#dEdit',()=>editItem('debt',id));
+      on('#dTop',()=>{setOrder([id,...p.list.map(z=>z.id).filter(z=>z!==id)]);render();toast(`${d.name} va primero`);debtDetail(id)});
+      sh.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.classList.add('c');b.textContent='¿Quitar?';return}unpay(d,+b.dataset.rm);save();render();toast('Abono quitado');debtDetail(id)})}});
+}
+function payDebtSheet(id){
+  const d=S.debts.find(z=>z.id===id);if(!d)return;
+  openSheet({title:'Abonar',saveLabel:'Abonar',fields:[{key:'a',label:'Monto',type:'money',req:1,min:1,ph:'$0'}],
+    hint:`Te faltan ${money(d.balance)} de ${esc(d.name)}. Si es un pago que ya sale en "Pagos de este ciclo", márcalo allá para no contarlo doble.`,
+    onSave:v=>{if(v.a>+d.balance+0.5)return toast(`Solo debes ${money(d.balance)}`),false;
+      payDebt(d,v.a);S.settings.sample=false;save();render();toast(+d.balance<=0.5?`${d.name} liquidada`:'Abono guardado');setTimeout(()=>debtDetail(id),420)}});
 }
 function goalDetail(id){
   const p=compute(),x=p.G.list.find(z=>z.g.id===id);if(!x)return;const g=x.g;
@@ -1028,9 +1107,9 @@ function openSettings(){
     <div class="form"><div class="fr col"><div class="row"><span>Agresividad contra deudas</span><b class="r" id="agv">${s.aggr}%</b></div><input type="range" id="agr" min="40" max="95" step="5" value="${s.aggr}"></div>
       <div class="fr col"><div class="row"><span>Para metas</span><b class="r" id="gpv">${s.gpct??50}%</b></div><input type="range" id="gpr" min="0" max="100" step="5" value="${s.gpct??50}"></div>
       <label class="fr"><span>Saldo en cuenta hoy</span><input id="cash" type="text" inputmode="decimal" autocomplete="off" value="${s.cash||''}" placeholder="$0"></label></div>
-    <p class="hint">${+s.plan?`Tienes un plan de ${s.plan} meses en Deudas, así que la agresividad no se usa. Elige "Automático" allá para volver a usarla. `:''}Del dinero libre después de fijos y mínimos, la agresividad decide cuánto va directo a la deuda con mayor interés. De lo que queda, “Para metas” decide cuánto apartas; el resto es tu gasto libre.</p>
+    <p class="hint">${+s.plan?`Tienes un plan de ${s.plan} meses en Deudas, así que la agresividad no se usa. Elige "Automático" allá para volver a usarla. `:''}Del dinero libre después de fijos y mínimos, la agresividad decide cuánto va directo a la primera deuda de tu orden. De lo que queda, “Para metas” decide cuánto apartas; el resto es tu gasto libre.</p>
     <div class="form"><button class="fr btn" id="exp"><span>Exportar respaldo</span>${ic('share',20)}</button><button class="fr btn" id="imp"><span>Importar respaldo</span>${ic('down',20)}</button><button class="fr btn" id="smp"><span>Cargar datos de ejemplo</span>${ic('doc',20)}</button></div>
-    <button class="danger" id="wipe">Borrar todos los datos</button><p class="hint" style="margin-top:4px">Tus datos viven solo en este iPhone. Exporta un respaldo de vez en cuando.</p>`,
+    <button class="danger" id="wipe">Borrar todos los datos</button><p class="hint" style="margin-top:4px">Tus datos viven solo en este iPhone. Exporta un respaldo de vez en cuando.<br>Rumbo ${VERSION}</p>`,
     onSave:(_,sh)=>{pr.name=$('#pName',sh).value.trim().slice(0,40);s.aggr=+$('#agr',sh).value;s.gpct=+$('#gpr',sh).value;const c=parseNum($('#cash',sh).value);s.cash=isFinite(c)?c:0;save();render();toast('Ajustes guardados')},
     onOpen:(sh,close)=>{
       $('#agr',sh).oninput=e=>$('#agv',sh).textContent=e.target.value+'%';$('#gpr',sh).oninput=e=>$('#gpv',sh).textContent=e.target.value+'%';
@@ -1054,21 +1133,24 @@ $('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileR
 /* ================= eventos ================= */
 const pruneDays=o=>{const ks=Object.keys(o).sort();if(ks.length>120)ks.slice(0,ks.length-120).forEach(x=>delete o[x])};
 document.addEventListener('click',e=>{
-  if(e.target.closest('#sheet'))return;
+  if(e.target.closest('#sheet')||e.target.closest('[data-grip]'))return;
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
   switch(a){
     case'tab':go(+el.dataset.i);break;
     case'settings':openSettings();break;
     case'add-inc':editItem('inc');break;case'edit-inc':editItem('inc',id);break;
     case'add-exp':editItem('exp');break;case'edit-exp':editItem('exp',id);break;
-    case'add-debt':editItem('debt');break;case'edit-debt':editItem('debt',id);break;
+    case'add-debt':editItem('debt');break;case'debt':debtDetail(id);break;case'pay-debt':payDebtSheet(id);break;
+    case'order':{const v=el.dataset.v;if(v==='custom'&&!(S.settings.prio||[]).length)S.settings.prio=ordered(S.debts).map(d=>d.id);S.settings.order=v;save();render();break}
+    case'export':exportData();break;
+    case'copy-err':navigator.clipboard?navigator.clipboard.writeText(lastErr).then(()=>toast('Error copiado'),()=>toast('No se pudo copiar')):toast('No se pudo copiar');break;
     case'add-goal':editItem('goal');break;case'goal':goalDetail(id);break;
     case'tl':tlOpen=!tlOpen;render();break;
     case'plan':{const v=+el.dataset.v;S.settings.plan=v||null;save();render();toast(v?`Plan: sin deudas en ${v} ${v===1?'mes':'meses'}`:'Plan automático');break}
     case'paid':{const k=el.dataset.k,pd=S.paid[k];
-      if(pd){if(typeof pd==='object'){const d=S.debts.find(x=>x.id===pd.id);if(d)d.balance=Math.round((+d.balance+pd.amt)*100)/100}delete S.paid[k];save();render();toast('Pago desmarcado');break}
+      if(pd){if(typeof pd==='object'){const d=S.debts.find(x=>x.id===pd.id);if(d){const i=d.log.findIndex(l=>l.k===k);if(i>=0)unpay(d,i);else d.balance=Math.round((+d.balance+pd.amt)*100)/100}}delete S.paid[k];save();render();toast('Pago desmarcado');break}
       const d=S.debts.find(x=>x.id===el.dataset.id),amt=d?Math.min(+el.dataset.amt||0,+d.balance):0;
-      if(d)d.balance=Math.max(0,Math.round((+d.balance-amt)*100)/100);
+      if(d&&amt>0)payDebt(d,amt,k);
       S.paid[k]={t:Date.now(),id:el.dataset.id,amt};S.settings.sample=false;save();render();toast(d&&+d.balance<=0.5?`${d.name} liquidada`:'Pagado');break}
     case'clear-sample':S={...blank(),profile:S.profile};save();render();toast('Listo. Empieza con tus datos');break;
     case'fgoal':S.fitness.goal=el.dataset.v;save();render();break;
@@ -1079,6 +1161,19 @@ document.addEventListener('click',e=>{
     case'hab':{const k=iso(t0());S.fitness.hab=S.fitness.hab||{};const c=S.fitness.hab[k]||[],i=+el.dataset.i;c[i]=!c[i];S.fitness.hab[k]=c;pruneDays(S.fitness.hab);save();render();break}
   }
 });
+
+/* arrastrar para ordenar deudas */
+(()=>{let D=null;
+  document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-grip]');if(!g||D)return;const box=$('#sort'),row=g.closest('.dr'),rows=[...box.children],i=rows.indexOf(row);
+    D={id:e.pointerId,box,row,rows,i,to:i,y:e.clientY,h:row.offsetHeight,tops:rows.map(x=>x.offsetTop),sy:window.scrollY};
+    box.classList.add('sorting');row.classList.add('lift');try{g.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  document.addEventListener('pointermove',e=>{if(!D||e.pointerId!==D.id)return;const n=D.rows.length,base=D.tops[0],lo=base-D.tops[D.i],hi=D.tops[n-1]-D.tops[D.i];
+    const dy=clamp(e.clientY-D.y+window.scrollY-D.sy,lo-8,hi+8);D.row.style.transform=`translateY(${dy}px) scale(1.02)`;
+    const to=clamp(Math.round((D.tops[D.i]+dy-base)/D.h),0,n-1);if(to===D.to)return;D.to=to;
+    D.rows.forEach((x,j)=>{if(j===D.i)return;const s=j>D.i&&j<=to?-1:j<D.i&&j>=to?1:0;x.style.transform=s?`translateY(${s*D.h}px)`:'';$('.rk',x).textContent=j+1+s});$('.rk',D.row).textContent=to+1});
+  const end=ok=>e=>{if(!D||e.pointerId!==D.id)return;const x=D;D=null;const ids=x.rows.map(z=>z.dataset.id);
+    if(ok&&x.to!==x.i){ids.splice(x.to,0,ids.splice(x.i,1)[0]);setOrder(ids);render();const d=S.debts.find(z=>z.id===ids[0]);toast(x.to===0||x.i===0?`${d.name} va primero`:'Orden guardado')}else render()};
+  document.addEventListener('pointerup',end(true));document.addEventListener('pointercancel',end(false))})();
 
 /* ================= ícono y manifest ================= */
 (function icons(){try{
@@ -1096,7 +1191,7 @@ $('#photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Im
     c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,z,z);URL.revokeObjectURL(u);
     S.profile.photo=c.toDataURL('image/jpeg',.82);save();render();sheetClose&&sheetClose();toast('Foto guardada')};
   img.onerror=()=>toast('No se pudo abrir la foto');img.src=u;e.target.value=''};
-const maybeIntro=()=>{if(S.profile.lastIntro!==iso(t0())&&!$('#intro').classList.contains('on'))showIntro()};
+const maybeIntro=()=>{if(S.profile.lastIntro!==iso(t0())&&!$('#intro').classList.contains('on')){try{showIntro()}catch(e){console.error(e);$('#intro').classList.remove('on')}}};
 save();render();animate($('#v-hoy'));maybeIntro();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();maybeIntro()}});
 </script>
