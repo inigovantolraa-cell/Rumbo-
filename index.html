@@ -591,12 +591,26 @@ function goalsInfo(W,B){
     while(k<W.length){const u=Math.min(rem,left[k]);left[k]-=u;rem-=u;
       if(rem<=0.5){x.eta=addDays(W[k].st,B[k]>0?Math.ceil((1-left[k]/B[k])*diff(W[k].st,W[k].en)):0);break}
       k++}
+    x.proj=(+x.g.saved||0)+clamp(until(x.end)-cum,0,x.rem);
     cum+=x.rem;x.onTrack=!!x.eta&&x.eta<=x.end;x.short=x.onTrack?0:Math.min(x.rem,Math.max(1,cum-until(x.end)));
     must=Math.max(must,cum-until(x.end,1))});
-  list.forEach(x=>{if(x.done){x.eta=null;x.onTrack=true;x.short=0}});
+  list.forEach(x=>{if(x.done){x.eta=null;x.onTrack=true;x.short=0;x.proj=+x.g.saved||0}});
   /* este mes: tu ritmo parejo, o más si después no alcanzaría */
   const put=Math.min(now,Math.max(need,must));
-  return{list,need,put,ok:act.every(x=>x.onTrack),pace:now>=need-0.5};
+  return{list,B,need,put,ok:act.every(x=>x.onTrack),pace:now>=need-0.5};
+}
+/* lo que te queda libre cada mes. Si un mes no alcanza para los pagos, ese faltante se resta de los meses que siguen */
+function roomFor(W,net,later){
+  let hole=0;
+  return W.map((w,i)=>{
+    const n=net(i)-sum(later,x=>i<x.m-1?x.save/(x.m-1):0);
+    if(n<0){const cov=i?Math.max(0,...later.filter(x=>x.m-1===i).map(x=>x.save)):S.settings.cashOn?Math.max(0,+S.settings.cash||0):0;hole+=Math.max(0,-n-cov);return 0}
+    const u=Math.min(hole,n);hole-=u;return n-u});
+}
+/* de dónde sale el dinero de una meta: cada mes de aquí a su fecha */
+function goalMonths(p,x){
+  return p.W.filter(w=>w.st<x.end).map((w,i)=>{const part=w.en>x.end;
+    return{w,i,part,to:part?x.end:addDays(w.en,-1),inc:w.inc,room:p.room[i],b:p.G.B[i]*(part?clamp(diff(w.st,x.end)/Math.max(1,diff(w.st,w.en)),0,1):1)}});
 }
 function weekStats(){
   const f=S.fitness,T=t0(),mon=addDays(T,-((T.getDay()+6)%7));let comp=0,total=0;
@@ -630,18 +644,20 @@ function compute(){
   const surplus=inc-fix-mins,aggr=(+S.settings.aggr||60)/100,plan=+S.settings.plan||0;
   let f=aggr,planInfo=null;
   if(plan&&debts.length){const x=fracFor(debts,W,plan);f=x==null?1:x;planInfo={n:plan,tight:x==null}}
-  const bf=budgetFn(W,debts,f),extra=surplus>0?f*surplus:0,budget=mins+extra,spend=surplus>0?surplus-extra:0;
+  const bf=budgetFn(W,debts,f);
   /* el comparativo "solo mínimos" usa solo deudas con interés: una deuda sin tasa ni mínimo nunca terminaría y rompería la cuenta */
   const intD=debts.filter(d=>+d.apr>0);
   const det={},ava=simulate(debts,bf,'ava',undefined,det),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,sum(S.debts,d=>d.orig),total),cheap=S.settings.order==='ava'?ava:simulate(debts,bf,'ava','ava');
+  /* el extra nunca pasa de lo que de verdad debes */
+  const extra=surplus>0?clamp((ava.pays[0]||0)-mins,0,f*surplus):0,budget=mins+extra,spend=surplus>0?surplus-extra:0;
   /* pagos que caen después de este ciclo; short = lo que faltaría ese mes con tus ingresos reales */
   /* save = lo que hay que ir apartando antes porque ese mes solo no alcanza; short = lo que falta aun apartando todo lo que sobra */
   const net=i=>W[i].inc-W[i].fix-(ava.pays[i]||0);
   const later=debts.filter(d=>dueOf(d)&&firstM(d)>1).map(d=>{const m=firstM(d);let save=0,short=0;
     if(d.once&&m<=W.length&&ava.payoff[d.id]>=m){const gap=Math.max(0,-net(m-1));if(gap>0.5){let spare=S.settings.cashOn?Math.max(0,+S.settings.cash||0):0;for(let i=0;i<m-1;i++)spare=Math.max(0,spare+net(i));short=Math.max(0,gap-spare);save=gap-short}}
     return{d,m,due:dueOf(d),amt:d.once?+d.balance:Math.min(+d.min||0,+d.balance),short,save}}).sort((a,b)=>a.due-b.due);
-  const T=t0(),D=dim(T.getFullYear(),T.getMonth()),gpct=S.goals.length?(S.settings.gpct??50)/100:0,gBudget=spend*gpct,G=goalsInfo(W,W.map((w,i)=>Math.max(0,Math.min(i?Infinity:gBudget,gpct*(net(i)-sum(later,x=>i<x.m-1?x.save/(x.m-1):0)))))),toGoals=G.put,free=Math.max(0,spend-toGoals);
-  return{det,debts,base,cheap,later,list:ordered(debts),inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
+  const T=t0(),D=dim(T.getFullYear(),T.getMonth()),gpct=S.goals.length?(S.settings.gpct??50)/100:0,gBudget=spend*gpct,room=roomFor(W,net,later),G=goalsInfo(W,room.map((v,i)=>Math.min(i?Infinity:gBudget,gpct*v))),toGoals=G.put,free=Math.max(0,spend-toGoals);
+  return{det,room,debts,base,cheap,later,list:ordered(debts),inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
     progress:base>0?1-total/base:(debts.length?0:1),saved:mn.done?Math.max(0,mn.interest-ava.interest):null,
     under:intD.filter(d=>!d.once&&(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,ava.first,diff(w0.st,w0.en)),ws:weekStats()};
 }
@@ -689,7 +705,7 @@ function calMonth(p,i){
   /* un mínimo cuenta en el mes de su fecha límite aunque lo adelantes; lo demás, el día que lo pagaste */
   const paid=[];S.debts.forEach(d=>d.log.forEach(l=>{const k=String(l.k||''),mm=/^\d{4}-\d\d-\d\d\|.*\|min$/.test(k)?k.slice(0,7):String(l.d).slice(0,7);if(mm===ym&&+l.a>0)paid.push({id:d.id,name:d.name,a:+l.a,d:pDate(l.d)})}));
   const debts=Object.values(pend).filter(o=>o.a>=1).sort((a,b)=>a.d-b.d),open=x=>x.st==='next'||x.st==='late',am=x=>x.a;
-  const o={i,st,now:i===0,name:MONL[m],inc,exp,debts,paid,tInc:sum(inc,am),lInc:sum(inc.filter(open),am),tExp:sum(exp,am),lExp:sum(exp.filter(open),am),tDebt:sum(debts,am),tPaid:sum(paid,am),okExp:sum(exp.filter(x=>x.st==='ok'),am)};
+  const o={i,st,now:i===0,name:MONL[m],inc,exp,debts,paid,tInc:sum(inc.filter(x=>x.st==='ok'||x.st==='next'),am),lInc:sum(inc.filter(x=>x.st==='next'),am),/* un cobro cuya fecha ya pasó no cuenta hasta que lo marques */noInc:inc.filter(x=>x.st==='late'||x.st==='past'),tExp:sum(exp,am),lExp:sum(exp.filter(open),am),tDebt:sum(debts,am),tPaid:sum(paid,am),okExp:sum(exp.filter(x=>x.st==='ok'),am)};
   o.owe=o.lExp+o.tDebt;o.left=o.tInc-o.tExp-o.tDebt-o.tPaid;o.who=o.debts.length+o.exp.filter(open).length;return o;
 }
 function projection(p){
@@ -876,7 +892,8 @@ function monthSheet(i){
       ${sec('A quién pagarle',c.tDebt,c.debts.map(o=>li('r','card',o.name,dSub(o),mH(o.a))))}
       ${sec(c.now?'Fijos por pagar':'Gastos fijos',sum(op,x=>x.a),op.map(x=>li('n','out',x.name,stS(x),mH(x.a))))}
       ${c.who?'':`<div class="form"><div class="empty">${ic('check',30)}No te queda nada por pagar en ${c.name}.</div></div>`}
-      ${sec('Tus cobros',c.tInc,c.inc.map(x=>li(x.st==='past'?'n':'g',x.st==='ok'?'check':'inc',x.name,stS(x,true),`+${mH(x.a)}`,x.st==='past'?'muted':'green')))}
+      ${sec('Tus cobros',c.tInc,c.inc.filter(x=>!c.noInc.includes(x)).map(x=>li('g',x.st==='ok'?'check':'inc',x.name,stS(x,true),`+${mH(x.a)}`,'green')))}
+      ${sec('Ya pasaron, no se cuentan',sum(c.noInc,x=>x.a),c.noInc.map(x=>li('n','inc',x.name,`Era el ${day(x.d)} · sin marcar`,mH(x.a),'muted')))}
       ${sec('Ya pagado',sum(done,x=>x.a),done.map(x=>li('g','check',x.name,x.s,mH(x.a),'muted')))}
       ${sec('Fijos sin marcar',sum(past,x=>x.a),past.map(x=>li('n','out',x.name,stS(x),mH(x.a),'muted')))}
       <p class="hint" style="margin:0 4px 8px">${c.now?'"Falta pagar" no incluye lo que ya marcaste ni lo que ya pasó sin marcar.':'Es lo que marca tu plan de deudas con los cobros que tienes registrados. Si cambias un cobro o un pago, esto se mueve solo.'}</p>`,
@@ -1017,18 +1034,18 @@ function renderMetas(p){
     h+=`<div class="card"><div class="empty" style="padding:36px 20px">${ic('plane',40)}<div style="color:var(--t1);font-size:20px;font-weight:600">¿Qué quieres lograr?</div>Un viaje, un coche, tu fondo de emergencia. Ponle fecha y Rumbo te dice cuánto apartar.</div><button class="btn-p" data-act="add-goal">Crear meta</button></div>`;
     $('#v-metas').innerHTML=h;return;
   }
-  const gT=sum(L,x=>x.g.target),gS=sum(L,x=>Math.min(+x.g.saved||0,+x.g.target||0));
-  h+=`<div class="card"><div class="row" style="align-items:center"><div><div class="k">Ahorrado</div><div class="hero r">${cu(gS)}</div><div class="small">de ${money(gT)}</div></div>${ring(84,10,[{p:gT?gS/gT:0,color:'#30D158'}])}</div>
+  const gT=sum(L,x=>x.g.target),gP=sum(L,x=>Math.min(x.proj,+x.g.target||0)),gS=sum(L,x=>Math.min(+x.g.saved||0,+x.g.target||0));
+  h+=`<div class="card"><div class="row" style="align-items:center"><div><div class="k">Ya apartado</div><div class="hero r">${cu(gS)}</div><div class="small">de ${money(gT)}</div>${gS<gT-0.5?`<div class="small" style="margin-top:6px">Con tus cobros llegas a <b class="${gP>=gT-1?'green':'red'}">${money(gP)}</b></div>`:''}</div>${ring(84,10,[{p:gT?gS/gT:0,color:'#30D158'}])}</div>
     <div class="sub3"><div><span class="l">Necesitas al mes</span><b>${mH(p.G.need)}</b></div><div><span class="l">Este mes apartas</span><b>${mH(p.toGoals)}</b></div><div><span class="l">Estado</span><b class="${p.G.ok?'green':'red'}">${p.G.ok?'A tiempo':'Ajustar'}</b></div></div></div>`;
   [...L].sort((a,b)=>a.done-b.done||a.days-b.days).forEach(x=>{
     h+=`<button class="gcard tap" data-act="goal" data-id="${x.g.id}">
       <div class="g-row"><div class="g-ring">${ring(70,8,[{p:x.pct,color:'#30D158'}])}<span class="g-ic">${ic(x.g.icon,24)}</span></div>
         <div style="flex:1;min-width:0"><div class="g-name">${esc(x.g.name)}</div><div class="g-sub">${fL(x.end)}</div>
           <div class="g-days r">${x.done?'Lista':`${x.days}<span class="u">días</span>`}</div></div><span class="chev">${ic('chev',16)}</span></div>
-      <div class="g-foot"><span>Faltan <b>${money(x.rem)}</b></span><span>${x.done?'<span class="green">Completada</span>':x.onTrack?p.G.pace?`<b>${money(x.monthly)}</b> al mes`:`<span class="green">La juntas en ${fMY(x.eta)}</span>`:`<span class="red">Llegas ${x.eta?fMY(x.eta):'sin fecha'}</span>`}</span></div>
+      <div class="g-foot"><span>${x.done?`Apartado <b>${money(x.g.saved)}</b>`:`Con tus cobros <b class="${x.onTrack?'green':'red'}">${money(x.proj)}</b> de ${money(x.g.target)}`}</span><span>${x.done?'<span class="green">Completada</span>':x.onTrack?p.G.pace?`<b>${money(x.monthly)}</b> al mes`:`<span class="green">La juntas en ${fMY(x.eta)}</span>`:`<span class="red">Llegas ${x.eta?fMY(x.eta):'sin fecha'}</span>`}</span></div>
     </button>`;
   });
-  h+=`<p class="foot">Apartas ${S.settings.gpct??50}% de lo que te queda cada mes después de fijos y deudas (cámbialo en Ajustes). Cuando terminas una deuda, ese dinero ya cuenta para tus metas. Primero se llena la de fecha más cercana.</p>`;
+  h+=`<p class="foot">"Con tus cobros" suma lo que ya apartaste y lo que te va a entrar antes de la fecha. Apartas ${S.settings.gpct??50}% de lo que te queda cada mes después de fijos y deudas (cámbialo en Ajustes). Cuando terminas una deuda, ese dinero ya cuenta para tus metas. Primero se llena la de fecha más cercana.</p>`;
   $('#v-metas').innerHTML=h;
 }
 
@@ -1146,7 +1163,7 @@ function animate(view){
   view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
 /* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
-const VERSION='2.3 · 22 dic 2026';
+const VERSION='2.4 · 22 dic 2026';
 let lastErr='';
 function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
   return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
@@ -1319,14 +1336,18 @@ function goalDetail(id){
     :x.onTrack?p.G.pace?`<span class="green">Vas a tiempo.</span> Aparta ${money(x.monthly)} cada mes y llegas el ${fL(x.end)}.`
       :`<span class="green">Vas a tiempo.</span> Ahorita la mayor parte se va a tus deudas, pero conforme las terminas te alcanza: la juntas en ${fMY(x.eta)}, antes del ${fL(x.end)}.`
     :`<span class="red">Con tu plan actual ${x.eta?`la juntas el ${fL(x.eta)}`:'no la alcanzas a juntar'}.</span> Para el ${fL(x.end)} te faltarían ${money(x.short)}: sube "Para metas" en Ajustes, recorta gastos o mueve la fecha.`;
+  const gm=x.done?[]:goalMonths(p,x),gmT=sum(gm,z=>z.b),dm=d=>`${d.getDate()} ${MON[d.getMonth()]}`;
+  const from=gm.length?`<div class="grp" style="padding:18px 4px 8px"><span>Lo que puedes apartar</span><span class="r">${money(gmT)}</span></div><div class="list" style="text-align:left;margin-left:0;margin-right:0">${gm.slice(0,12).map(z=>`<div class="li"><div class="main"><div class="t">${dm(z.w.st)} – ${dm(z.to)}</div><div class="s">${z.part?'Solo la parte del mes antes de tu fecha':z.inc>0.5?`Cobras ${money(z.inc)} · te quedan ${money(z.room)}`:'<span class="red">Sin cobros registrados en Flujo</span>'}</div></div><div class="v ${z.b>0.5?'green':'muted'}">+${mH(z.b)}</div></div>`).join('')}</div>
+      <p class="hint" style="margin:8px 4px 18px;text-align:left">${gm.length>12?`Se ven los primeros 12 de ${gm.length} meses. `:''}Es el ${S.settings.gpct??50}% de lo que te queda después de fijos y deudas${p.G.list.filter(z=>!z.done).length>1?', para todas tus metas':''}. Lo cambias en Ajustes.</p>`:'';
   const hist=(g.log||[]).slice(-6).reverse();
   openSheet({title:g.name,doneLabel:'Listo',
     body:`<div class="gd">
       <div class="gd-ring">${ring(188,16,[{p:x.pct,color:'#30D158'}])}<div class="gd-in"><span class="ic">${ic(g.icon,26)}</span><div class="gd-pct">${Math.round(x.pct*100)}<span class="u">%</span></div><div class="small">${money(g.saved)} de ${money(g.target)}</div></div></div>
       <div data-cd="${g.date}"><div class="cd"><span class="cd-d">${x.days}</span><span class="cd-l">días</span></div><div class="cd-hms">00:00:00</div></div>
       <div class="small" style="margin-top:6px">para el ${fL(x.end)}</div>
-      <div class="stats"><div class="stat"><span class="l">Faltan</span><b>${mH(x.rem)}</b></div><div class="stat"><span class="l">Al mes</span><b>${mH(x.monthly)}</b></div><div class="stat"><span class="l">A la semana</span><b>${mH(x.weekly)}</b></div><div class="stat"><span class="l">Al día</span><b>${mH(x.daily)}</b></div></div>
+      <div class="stats"><div class="stat"><span class="l">Por apartar</span><b>${mH(x.rem)}</b></div><div class="stat"><span class="l">Al mes</span><b>${mH(x.monthly)}</b></div><div class="stat"><span class="l">A la semana</span><b>${mH(x.weekly)}</b></div><div class="stat"><span class="l">Al día</span><b>${mH(x.daily)}</b></div></div>
       <p class="status">${status}</p>
+      ${from}
       <div class="btns"><button class="btn-p" id="gAdd">Abonar</button><button class="btn-s" id="gEdit">Editar meta</button></div>
       ${hist.length?`<div class="list" style="text-align:left">${hist.map(l=>`<div class="li"><span class="cic ${l.a>=0?'g':'r'}">${ic(l.a>=0?'inc':'out',17)}</span><div class="main"><div class="t">${l.a>=0?'Abono':'Retiro'}</div><div class="s">${fD(pDate(l.d))}</div></div><div class="v ${l.a>=0?'green':''}">${l.a>=0?'+':''}${mH(l.a)}</div></div>`).join('')}</div>`:''}
     </div>`,
