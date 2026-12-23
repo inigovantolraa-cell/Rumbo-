@@ -616,8 +616,9 @@ function goalsInfo(W,B){
   /* cuánto se junta de aquí a una fecha, sin contar este mes si from=1 */
   const until=(end,from=0)=>{let t=0;for(let i=from;i<W.length&&W[i].st<end;i++)t+=B[i]*clamp(diff(W[i].st,end)/Math.max(1,diff(W[i].st,W[i].en)),0,1);return t};
   act.forEach(x=>{
-    let rem=x.rem;x.eta=null;
+    let rem=x.rem;x.eta=null;/* take = lo que se lleva esta meta cada mes, nunca más de lo que le falta; prev = lo que ya se llevaron las de antes */x.take=[];x.prev=W.map((w,i)=>B[i]-left[i]);
     while(k<W.length){const u=Math.min(rem,left[k]);left[k]-=u;rem-=u;
+      x.take[k]=clamp(B[k]*clamp(diff(W[k].st,x.end)/Math.max(1,diff(W[k].st,W[k].en)),0,1)-x.prev[k],0,u);
       if(rem<=0.5){x.eta=addDays(W[k].st,B[k]>0?Math.ceil((1-left[k]/B[k])*diff(W[k].st,W[k].en)):0);break}
       k++}
     x.proj=(+x.g.saved||0)+clamp(until(x.end)-cum,0,x.rem);
@@ -637,7 +638,7 @@ function roomFor(W,sim){
 const gpTxt=p=>{const a=S.settings.gpct??50,b=S.settings.gpct2??100;return!p.debts.length?`${b}%`:a===b?`${a}%`:`${a}% mientras debes y ${b}% cuando liquidas tus deudas`};
 function goalMonths(p,x){
   return p.W.filter(w=>w.st<x.end).map((w,i)=>{const part=w.en>x.end;
-    return{w,i,part,to:part?x.end:addDays(w.en,-1),inc:w.inc,room:p.room[i],free:!!p.debts.length&&i===p.freeAt,b:p.G.B[i]*(part?clamp(diff(w.st,x.end)/Math.max(1,diff(w.st,w.en)),0,1):1)}});
+    return{w,i,part,to:part?x.end:addDays(w.en,-1),inc:w.inc,room:p.room[i],free:!!p.debts.length&&i===p.freeAt,b:(x.take||[])[i]||0,prev:(x.prev||[])[i]||0,last:x.onTrack&&!!x.eta&&x.eta>=w.st&&x.eta<=w.en&&((x.take||[])[i]||0)>0.5&&!(((x.take||[])[i+1]||0)>0.5)}});
 }
 function weekStats(){
   const f=S.fitness,T=t0(),mon=addDays(T,-((T.getDay()+6)%7));let comp=0,total=0;
@@ -1222,7 +1223,7 @@ function animate(view){
   view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
 /* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
-const VERSION='2.5 · 22 dic 2026';
+const VERSION='2.6 · 22 dic 2026';
 let lastErr='';
 function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
   return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
@@ -1401,8 +1402,8 @@ function goalDetail(id){
     :x.onTrack?p.G.pace?`<span class="green">Vas a tiempo.</span> Aparta ${money(x.monthly)} cada mes y llegas el ${fL(x.end)}.`
       :`<span class="green">Vas a tiempo.</span> Ahorita la mayor parte se va a tus deudas, pero conforme las terminas te alcanza: la juntas en ${fMY(x.eta)}, antes del ${fL(x.end)}.`
     :`<span class="red">Con tu plan actual ${x.eta?`la juntas el ${fL(x.eta)}`:'no la alcanzas a juntar'}.</span> Para el ${fL(x.end)} te faltarían ${money(x.short)}: sube lo que va para metas en Ajustes, recorta gastos o mueve la fecha.`;
-  const gm=x.done?[]:goalMonths(p,x),gmT=sum(gm,z=>z.b),dm=d=>`${d.getDate()} ${MON[d.getMonth()]}`;
-  const from=gm.length?`<div class="grp" style="padding:18px 4px 8px"><span>Lo que puedes apartar</span><span class="r">${money(gmT)}</span></div><div class="list" style="text-align:left;margin-left:0;margin-right:0">${gm.slice(0,12).map(z=>`<div class="li"><div class="main"><div class="t">${dm(z.w.st)} – ${dm(z.to)}</div>${z.free?'<div class="s green">Aquí terminas tus deudas</div>':''}<div class="s">${z.part?'Solo la parte del mes antes de tu fecha':z.inc>0.5?`Cobras ${money(z.inc)} · te quedan ${money(z.room)}`:'<span class="red">Sin cobros registrados en Flujo</span>'}</div></div><div class="v ${z.b>0.5?'green':'muted'}">+${mH(z.b)}</div></div>`).join('')}</div>
+  const gA=x.done?[]:goalMonths(p,x),gi=gA.findIndex(z=>z.last),gm=gi<0?gA:gA.slice(0,gi+1),gmT=sum(gm,z=>z.b),dm=d=>`${d.getDate()} ${MON[d.getMonth()]}`;
+  const from=gm.length?`<div class="grp" style="padding:18px 4px 8px"><span>${x.onTrack?'Así la juntas':'Lo que alcanzas a juntar'}</span><span class="r">${money(gmT)}</span></div><div class="list" style="text-align:left;margin-left:0;margin-right:0">${gm.slice(0,12).map(z=>`<div class="li"><div class="main"><div class="t">${dm(z.w.st)} – ${dm(z.to)}</div>${z.free?'<div class="s green">Aquí terminas tus deudas</div>':''}<div class="s">${z.last?'<span class="green">Aquí la completas</span><br>':''}${z.part&&!z.last?'Solo la parte del mes antes de tu fecha':z.inc>0.5?`Cobras ${money(z.inc)} · te quedan ${money(z.room)}`+(z.prev>0.5?`<br>${money(z.prev)} se van primero a otras metas`:''):'<span class="red">Sin cobros registrados en Flujo</span>'}</div></div><div class="v ${z.b>0.5?'green':'muted'}">+${mH(z.b)}</div></div>`).join('')}</div>
       <p class="hint" style="margin:8px 4px 18px;text-align:left">${gm.length>12?`Se ven los primeros 12 de ${gm.length} meses. `:''}Apartas ${gpTxt(p)}, de lo que te queda después de fijos y deudas${p.G.list.filter(z=>!z.done).length>1?', para todas tus metas':''}. Lo cambias en Ajustes.</p>`:'';
   const hist=(g.log||[]).slice(-6).reverse();
   openSheet({title:g.name,doneLabel:'Listo',
