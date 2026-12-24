@@ -596,7 +596,7 @@ const pbar=(v,c='')=>`<div class="pb ${c}"><i style="width:${v>0?Math.max(2,v*10
 /* mueve tu débito y regresa cuánto cambió de verdad, para poder deshacerlo exacto */
 function addCash(n){const s=S.settings;if(!s.cashOn&&n<=0)return 0;s.cashOn=true;const b=+s.cash||0;s.cash=Math.round((b+n)*100)/100;return Math.round((s.cash-b)*100)/100}
 /* k = pago completo del ciclo; part = abono parcial a ese mismo pago */
-function payDebt(d,amt,k,part){const a=Math.min(+amt||0,+d.balance);d.balance=Math.max(0,Math.round((+d.balance-a)*100)/100);d.log.push({d:iso(t0()),a,c:addCash(-a),...(k?{k}:{}),...(part?{p:part}:{})});return a}
+function payDebt(d,amt,k,part,use=true){const a=Math.min(+amt||0,+d.balance);d.balance=Math.max(0,Math.round((+d.balance-a)*100)/100);d.log.push({d:iso(t0()),a,c:use===true?addCash(-a):use>0?addCash(-Math.min(use,a)):0,...(k?{k}:{}),...(part?{p:part}:{})});return a}
 function unpay(d,i){const l=d.log[i];if(!l)return;d.balance=Math.round((+d.balance+l.a)*100)/100;d.orig=Math.max(d.orig,d.balance);d.log.splice(i,1);if(l.c)addCash(-l.c);if(l.k)delete S.paid[l.k]}
 /* rutina propia: {día:{n:nombre,t:notas}} y done:{fecha:1}. Lo que ya habías palomeado con el plan viejo se conserva como día entrenado */
 function fixFitness(f){
@@ -847,6 +847,22 @@ function payPlan(sim){
   /* junta lo que cae el mismo día en la misma deuda */
   const g={};out.forEach(o=>{const k=o.id+iso(o.d),r=g[k];if(r){r.a+=o.a;if(r.src!==o.src){r.mix=true;if(r.src==='min')r.src=o.src,r.n=o.n}}else g[k]={...o}});
   return sim.pl=Object.values(g).filter(o=>o.a>=0.5).sort((a,b)=>a.d-b.d||sim.rk[a.id]-sim.rk[b.id])}
+/* de qué dinero sale cada pago del plan: tu débito y cada cobro se van gastando en orden de fecha.
+   parts = con qué se paga; miss = lo que ese día todavía no tienes; late = con qué se completa después */
+function fundPlan(sim){
+  if(sim.fd)return sim.fd;const T=t0(),pl=payPlan(sim),M=new Map(),lots=[],owe=[],by={};
+  const c0=S.settings.cashOn?Math.max(0,(+S.settings.cash||0)-Math.max(0,+S.settings.colchon||0)):0;if(c0>0)lots.push({n:'Tu débito',cash:1,d:T,a:c0});
+  pl.forEach(o=>(by[diff(T,o.d)]=by[diff(T,o.d)]||[]).push(o));
+  const take=(need,to,first)=>{for(const l of first?[...lots.filter(first),...lots]:lots){if(need<=0.005)break;const a=Math.min(need,l.a);if(a<=0.005)continue;l.a-=a;need-=a;if(to){const q=to.find(z=>z.l===l);q?q.a+=a:to.push({l,n:l.n,d:l.d,cash:l.cash,a})}}return need};
+  const N=pl.length?Math.min(4000,diff(T,pl[pl.length-1].d)+62):0;
+  for(let k=0;k<=N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth());
+    S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))lots.push({n:x.name,d,a:amtOn(x,d)})});
+    while(owe.length){const w=owe[0];w.a=take(w.a,w.to);if(w.a>0.5)break;owe.shift()}
+    let g=0;S.expenses.forEach(x=>{if(Math.min(+x.day,L)===d.getDate()&&!isGot(x,d))g+=+x.amount;if(!k&&lateOf(x))g+=+x.amount});
+    g=take(g);if(g>0.5)owe.push({a:g});
+    (by[k]||[]).forEach(o=>{const f={parts:[],late:[],miss:0};M.set(o,f);const r=take(o.a,f.parts,o.src==='cash'?l=>l.cash:o.src==='inc'?l=>+l.d===+d:null);if(r>0.5){f.miss=r;owe.push({a:r,to:f.late})}});
+    for(let i=lots.length-1;i>=0;i--)if(lots[i].a<=0.005)lots.splice(i,1)}
+  return sim.fd=M}
 /* cuánto de tu débito se puede ir hoy a deudas sin que ningún día te quedes por debajo de tu colchón:
    se descuentan tus gastos fijos y los pagos de tus deudas hasta que caigan tus cobros */
 let FLOW=null;
@@ -1078,10 +1094,14 @@ function debitH(p){
 }
 function cashSheet(){
   const s=S.settings,mv=Object.entries(S.got).sort((a,b)=>(b[1].t||0)-(a[1].t||0)).slice(0,8);
-  openSheet({title:'Débito disponible',fields:[{key:'c',label:'Tengo hoy',type:'money',req:1,min:0,ph:'$0'},{key:'k',label:'Dejar sin tocar',type:'money',min:0,ph:'$0'}],data:{c:s.cashOn&&s.cash>=0?s.cash:'',k:s.colchon||''},
-    hint:'Pon lo que ves en tu cuenta ahorita. Lo que pase de "Dejar sin tocar" se usa para adelantar tus deudas, después de apartar tus gastos fijos y pagos. Después sube solo cuando marcas un cobro y baja cuando marcas un pago.',
+  openSheet({title:'Débito disponible',fields:[{key:'c',label:'Tengo hoy',type:'money',req:1,min:0,ph:'$0'},{key:'k',label:'Guardar para mis gastos',type:'money',min:0,ph:'$0'}],data:{c:s.cashOn&&s.cash>=0?s.cash:'',k:s.colchon||''},
+    hint:'<span id="cEx"></span>',
     body:mv.length?`<div class="grp" style="padding:0 4px 8px">Últimos movimientos</div><div class="form">${mv.map(([k,g])=>`<div class="li"><span class="cic ${g.s>0?'g':'n'}">${ic(g.s>0?'inc':'out',17)}</span><div class="main"><div class="t"><span>${esc(g.n)}</span></div><div class="s">${g.s>0?'+':'−'}${money(g.a)} · ${fD(pDate(g.d))}</div></div><button class="rm" data-un="${esc(k)}">Quitar</button></div>`).join('')}</div>`:'',
-    onOpen:sh=>sh.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.classList.add('c');b.textContent='¿Quitar?';return}ungot(b.dataset.un);save();render();toast('Movimiento quitado');cashSheet()}),
+    onOpen:sh=>{const c=$('[name="c"]',sh),k=$('[name="k"]',sh),u=()=>{const a=Math.max(0,parseNum(c.value)||0),g=Math.max(0,parseNum(k.value)||0);
+        $('#cEx',sh).innerHTML=g>0?(g>=a?`Los <b>${money(a)}</b> se quedan contigo: el plan no usa nada de tu débito para deudas.`:`<b>${money(g)}</b> se quedan contigo para comida, gasolina o lo que salga. El plan solo puede usar los otros <b>${money(a-g)}</b> para tus pagos y deudas.`)
+          :'"Guardar para mis gastos" es lo que quieres conservar para comida, gasolina o lo que salga. El plan no lo usa para deudas. En $0, puede usar todo tu débito.'};
+      c.addEventListener('input',u);k.addEventListener('input',u);u();
+      sh.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.classList.add('c');b.textContent='¿Quitar?';return}ungot(b.dataset.un);save();render();toast('Movimiento quitado');cashSheet()})},
     onSave:v=>{s.cash=v.c;s.colchon=Math.max(0,+v.k||0);s.cashOn=true;s.sample=false;save();render();toast('Saldo actualizado')}});
 }
 function mark(x,d,a,s,day,count=true){S.got[gk(x,d)]={t:Date.now(),d:day||iso(t0()),a,n:x.name,s,c:count?addCash(s*a):0};
@@ -1492,7 +1512,7 @@ function animate(view){
   view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
 /* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
-const VERSION='3.3 · 23 dic 2026';
+const VERSION='3.4 · 23 dic 2026';
 let lastErr='';
 function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
   return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
@@ -1643,15 +1663,22 @@ function editItem(kind,id){
 }
 const dayTxt=d=>{const n=diff(t0(),d);return n<=0?'Hoy':n===1?'Mañana':cap(fD(d))+(d.getFullYear()!==t0().getFullYear()?` ${d.getFullYear()}`:'')};
 const srcTxt=o=>o.src==='cash'?'De tu débito':o.src==='once'?'Pago único':o.src==='min'?'Pago mínimo':o.n.length?`Con tu cobro de ${o.n.slice(0,2).join(' y ')}`:'Con lo que te sobra';
+/* de dónde sale el dinero de un pago con fecha límite, y si ese día no alcanza, cuánto falta */
+function srcH(o,f){
+  if(!f||o.src==='inc'||o.src==='cash')return'';const ln=(a,b,c='')=>`<div class="s ${c}" style="display:flex;justify-content:space-between;gap:12px"><span>${a}</span><span class="r">${b}</span></div>`;
+  const nm=z=>z.cash?'Tu débito':`${esc(z.n)} · ${fD(z.d).toLowerCase()}`,P=f.parts.filter(z=>z.a>=0.5),e=f.late[f.late.length-1];
+  let h=P.length?`<div class="s" style="margin-top:6px">Sale de:</div>${P.map(z=>ln(nm(z),money(z.a))).join('')}`:'';
+  if(f.miss>0.5)h+=S.settings.cashOn?ln('Te falta ese día',money(f.miss),'red')+(e?`<div class="s">${sum(f.late,z=>z.a)>=f.miss-0.6?'Lo completas':'Sigue llegando'} con ${esc(e.n)} el ${fD(e.d).toLowerCase()}. Mueve la fecha o consigue esa parte antes.</div>`:''):'<div class="s">Pon tu débito en Hoy para ver si te alcanza.</div>';
+  return h}
 /* día por día: cuánto abonas, de dónde sale y cuánto te queda */
 function planH(d,p,all){
-  const L=payPlan(p.ava).filter(o=>o.id===d.id);if(!L.length)return'';
+  const L=payPlan(p.ava).filter(o=>o.id===d.id);if(!L.length)return'';const FD=fundPlan(p.ava);
   if(!p.ava.done)return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><p class="hint">Con tu plan actual esta deuda no se termina, así que todavía no hay fechas que mostrar.</p>`;
-  const tot=sum(L,o=>o.a),int=tot-d.balance;let r=tot;const R=L.map(o=>{r-=o.a;return{...o,r:Math.max(0,r)}}),V=all?R:R.slice(0,6);
+  const tot=sum(L,o=>o.a),int=tot-d.balance;let r=tot;const R=L.map(o=>{r-=o.a;return{...o,r:Math.max(0,r),f:FD.get(o)}}),V=all?R:R.slice(0,6);
   /* con cuánto te quedas hoy si sigues el plan, contando todas tus deudas */
   const out=sum(payPlan(p.ava).filter(o=>o.src==='cash'&&diff(t0(),o.d)===0),o=>o.a),nx=S.incomes.map(x=>incNext(x,addDays(t0(),1))).filter(Boolean).sort((a,b)=>a-b)[0];
-  const warn=R[0].src==='cash'?`<p class="hint">Si haces ${out>R[0].a+1?`los abonos de hoy (${money(out)} entre todas tus deudas)`:'este abono hoy'}, te quedan <b>${money(Math.max(0,(+S.settings.cash||0)-out))}</b> en débito${nx?` hasta tu cobro del ${fD(nx).toLowerCase()}`:''}. Si necesitas más, sube "Dejar sin tocar" en Ajustes.</p>`:'';
-  return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><div class="form">${V.map(o=>`<div class="li"><span class="cic ${o.src==='inc'?'g':'n'}">${ic(o.src==='inc'?'inc':o.src==='cash'?'bank':'card',17)}</span><div class="main"><div class="t">${dayTxt(o.d)}</div><div class="s">${esc(srcTxt(o))}</div><div class="s">${o.r<1?'<b class="green">Queda liquidada</b>':`Quedas debiendo ${money(o.r)}`}</div></div><div class="v">${mH(o.a)}</div></div>`).join('')}${R.length>V.length?`<button class="fr btn" id="dAll"><span>Ver los ${R.length} pagos</span>${ic('chev',18)}</button>`:''}</div>
+  const warn=R[0].src==='cash'?`<p class="hint">Si haces ${out>R[0].a+1?`los abonos de hoy (${money(out)} entre todas tus deudas)`:'este abono hoy'}, te quedan <b>${money(Math.max(0,(+S.settings.cash||0)-out))}</b> en débito${nx?` hasta tu cobro del ${fD(nx).toLowerCase()}`:''}. Si necesitas más, sube "Guardar para mis gastos" en Ajustes.</p>`:'';
+  return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><div class="form">${V.map(o=>`<div class="li"${srcH(o,o.f)?' style="align-items:flex-start"':''}><span class="cic ${o.src==='inc'?'g':'n'}">${ic(o.src==='inc'?'inc':o.src==='cash'?'bank':'card',17)}</span><div class="main"><div class="t">${dayTxt(o.d)}</div><div class="s">${esc(srcTxt(o))}</div><div class="s">${o.r<1?(S.settings.cashOn&&o.f&&o.f.miss>0.5?'Con esto la liquidas':'<b class="green">Queda liquidada</b>'):`Quedas debiendo ${money(o.r)}`}</div>${srcH(o,o.f)}</div><div class="v">${mH(o.a)}</div></div>`).join('')}${R.length>V.length?`<button class="fr btn" id="dAll"><span>Ver los ${R.length} pagos</span>${ic('chev',18)}</button>`:''}</div>
     ${warn}<p class="hint">${int>1?`Incluye ${money(int)} de interés estimado. `:''}${S.settings.cashOn?'Se ajusta solo cuando cambian tu débito, tus cobros o tus gastos.':'Pon tu débito en Hoy, "Ver mis números", para que también cuente.'}</p>`;
 }
 function debtDetail(id,all){
@@ -1673,11 +1700,21 @@ function debtDetail(id,all){
       sh.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.classList.add('c');b.textContent='¿Quitar?';return}unpay(d,+b.dataset.rm);save();render();toast('Abono quitado');debtDetail(id)})}});
 }
 function payDebtSheet(id,pre){
-  const d=S.debts.find(z=>z.id===id);if(!d)return;
-  openSheet({title:'Abonar',saveLabel:'Abonar',fields:[{key:'a',label:'Monto',type:'money',req:1,min:1,ph:'$0'}],data:{a:pre||''},
-    hint:`Te faltan ${money(d.balance)} de ${esc(d.name)}. Si es un pago que ya sale en "Pagos de este ciclo", márcalo allá para no contarlo doble.${S.settings.cashOn?' Se resta de tu débito disponible.':''}`,
-    onSave:v=>{if(v.a>+d.balance+0.5)return toast(`Solo debes ${money(d.balance)}`),false;
-      payDebt(d,v.a);S.settings.sample=false;save();render();toast(+d.balance<=0.5?`${d.name} liquidada`:'Abono guardado');setTimeout(()=>debtDetail(id),420)}});
+  const d=S.debts.find(z=>z.id===id);if(!d)return;const on=S.settings.cashOn,cash=Math.max(0,+S.settings.cash||0),all=Math.min(cash,+d.balance);
+  /* lo que sale del débito nunca pasa de lo que hay: el resto lo pusiste de otro lado */
+  const fromCash=(sh,a)=>on&&cash>0&&$('[data-seg="src"]',sh).dataset.v==='c'?Math.min(cash,a):0;
+  openSheet({title:'Abonar',saveLabel:'Abonar',top:on&&cash>0?segH('src',[['c','De mi débito'],['o','De otro lado']],'c'):'',
+    fields:[{key:'a',label:'Monto',type:'money',req:1,min:1,ph:'$0'}],data:{a:pre||''},
+    body:`${on&&cash>0?`<div class="form" id="pBox"><div class="fr"><span>Tienes en débito</span><b class="r" style="margin-left:auto">${money(cash)}</b></div><div class="fr"><span>Te quedan</span><b class="r" id="pLeft" style="margin-left:auto"></b></div><button type="button" class="fr btn" id="pAll"><span style="color:var(--blue)">${all<cash?`Liquidarla con ${money(all)}`:`Usar todo mi débito (${money(all)})`}</span></button></div>`:''}
+      <p class="hint" id="pMsg"></p><p class="hint">Le debes ${money(d.balance)} a ${esc(d.name)}. Si es un pago que ya sale en "Pagos de este ciclo", márcalo allá para no contarlo doble.</p>`,
+    onOpen:sh=>{const i=$('[name="a"]',sh),g=$('[data-seg="src"]',sh),u=()=>{const a=Math.min(+d.balance,Math.max(0,parseNum(i.value)||0)),c=fromCash(sh,a),m=$('#pMsg',sh);
+        if(!g){m.textContent=on?'Tu débito está en $0, así que este abono no le resta nada.':'Para abonar desde tu débito, primero pon tu saldo en Hoy.';return}
+        const y=g.dataset.v==='c';$('#pBox',sh).classList.toggle('hide',!y);$('#pLeft',sh).textContent=money(cash-c);
+        m.textContent=!y?'Efectivo u otra cuenta. Tu débito se queda igual.':a>c+0.5?`Tu débito queda en $0. Los otros ${money(a-c)} se cuentan como pagados de otro lado.`:'';m.classList.toggle('hide',!m.textContent)};
+      i.addEventListener('input',u);if(g){g.addEventListener('change',u);$('#pAll',sh).onclick=()=>{i.value=all;u()}}u()},
+    onSave:(v,sh)=>{if(v.a>+d.balance+0.5)return toast(`Solo debes ${money(d.balance)}`),false;
+      const c=fromCash(sh,v.a);payDebt(d,v.a,undefined,undefined,c);S.settings.sample=false;save();render();
+      toast(`${+d.balance<=0.5?`${d.name} liquidada`:'Abono guardado'}${c?` · débito ${money(+S.settings.cash||0)}`:''}`);setTimeout(()=>debtDetail(id),420)}});
 }
 function goalDetail(id){
   const p=compute(),x=p.G.list.find(z=>z.g.id===id);if(!x)return;const g=x.g;
@@ -1738,8 +1775,8 @@ function openSettings(){
       <div class="fr col"><div class="row"><span>Para metas mientras debes</span><b class="r" id="gpv">${s.gpct??50}%</b></div><input type="range" id="gpr" min="0" max="100" step="5" value="${s.gpct??50}"></div>
       <div class="fr col"><div class="row"><span>Para metas ya sin deudas</span><b class="r" id="gpv2">${s.gpct2??100}%</b></div><input type="range" id="gpr2" min="0" max="100" step="5" value="${s.gpct2??100}"></div>
       <label class="fr"><span>Débito disponible hoy</span><input id="cash" type="text" inputmode="decimal" autocomplete="off" value="${s.cash||''}" placeholder="$0"></label>
-      <label class="fr"><span>Dejar sin tocar</span><input id="col" type="text" inputmode="decimal" autocomplete="off" value="${s.colchon||''}" placeholder="$0"></label></div>
-    <p class="hint">Lo que tengas en débito arriba de "Dejar sin tocar" se usa para adelantar tus deudas, después de apartar tus gastos fijos y pagos.</p>
+      <label class="fr"><span>Guardar para mis gastos</span><input id="col" type="text" inputmode="decimal" autocomplete="off" value="${s.colchon||''}" placeholder="$0"></label></div>
+    <p class="hint">"Guardar para mis gastos" es la parte de tu débito que el plan no usa para deudas: comida, gasolina o lo que salga.</p>
     <p class="hint">${+s.plan?`Tienes elegido un plan en Deudas, así que la agresividad no se usa. Si la mueves, tu plan cambia a "Automático". `:''}Del dinero libre después de fijos y mínimos, la agresividad decide cuánto va directo a la primera deuda de tu orden. De lo que queda, “Para metas” decide cuánto apartas: un porcentaje mientras debes y otro cuando ya liquidaste todo. El resto es tu gasto libre.</p>
     <div class="form"><button class="fr btn" id="exp"><span>Exportar respaldo</span>${ic('share',20)}</button><button class="fr btn" id="imp"><span>Importar respaldo</span>${ic('down',20)}</button><button class="fr btn" id="smp"><span>Cargar datos de ejemplo</span>${ic('doc',20)}</button></div>
     <button class="danger" id="wipe">Borrar todos los datos</button><p class="hint" style="margin-top:4px">Tus datos viven solo en este iPhone. Exporta un respaldo de vez en cuando; incluye tu diario y tus fotos de progreso.<br>${s.lastBk?`Último respaldo: ${fL(pDate(s.lastBk))}.`:'Todavía no haces ninguno.'}<br>Rumbo ${VERSION}</p>`,
