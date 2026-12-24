@@ -650,15 +650,15 @@ function simulate(debts,budget,mode,how,det){
   const live=typeof budget==='function',FM=live&&budget.fm||calM;
   const ds=debts.map(d=>({id:d.id,bal:+d.balance,b0:+d.balance,apr:+d.apr||0,min:d.once?0:+d.min||0,once:!!d.once,fm:FM(d),arr:0,due:+(dueOf(d)||9e15),pd:!d.once&&!!dueOf(d)&&!!S.paid[pkey({due:dueOf(d),id:d.id,type:'min'})]}));
   const T0=t0(),f1=(dim(T0.getFullYear(),T0.getMonth())-T0.getDate()+1)/dim(T0.getFullYear(),T0.getMonth());/* este mes solo cobra los días que faltan */
-  let m=0,interest=0,hole=0,spare=live&&S.settings.cashOn?Math.max(0,+S.settings.cash||0):0;const payoff={},first={},pays=[],left=[],pre={},miss={};ds.forEach(d=>first[d.id]=0);
+  let m=0,interest=0,hole=0,spare=live&&S.settings.cashOn?Math.max(0,+S.settings.cash||0):0;const payoff={},first={},by=[],cap=[],pays=[],left=[],pre={},miss={};ds.forEach(d=>first[d.id]=0);
   /* need[m] = lo que hay que tener ya juntado al cerrar el mes m para que los pagos únicos que vienen sí quepan */
   const need=[];if(live){const L=Math.min(60,Math.max(0,...ds.filter(d=>d.once).map(d=>d.fm)));
     const dueIn=k=>sum(ds,d=>d.once?(d.fm===k?d.b0:0):k>=d.fm?Math.min(d.min,Math.max(0,d.b0-d.min*(k-d.fm))):0);
     for(let k=L-1;k>=1;k--)need[k]=Math.max(0,(need[k+1]||0)+dueIn(k+1)-budget(k+1).net)}
   while(ds.some(d=>d.bal>0.5)&&m<600){
-    m++;let paid=0;
+    m++;let paid=0;const bm=by[m]={min:{},ex:{}};
     ds.forEach(d=>{if(d.bal>0.5){const i=d.bal*d.apr/1200*(m===1&&FM===calM?f1:1);d.bal+=i;interest+=i}});
-    const put=(d,p,t,x)=>{d.bal-=p;paid+=p;if(m===1)first[d.id]+=p;if(det&&t)(det[m]=det[m]||[]).push({id:d.id,t,a:p,...x})};
+    const put=(d,p,t,x)=>{const q=t?bm.ex:bm.min;q[d.id]=(q[d.id]||0)+p;d.bal-=p;paid+=p;if(m===1)first[d.id]+=p;if(det&&t)(det[m]=det[m]||[]).push({id:d.id,t,a:p,...x})};
     const fresh=d=>d.bal<=0.5||m<d.fm?0:d.once?(m===d.fm?d.bal:0):Math.min(d.min,Math.max(0,d.bal-d.arr));
     const due=d=>d.bal<=0.5?0:d.once?(m>=d.fm?d.bal:0):Math.min(d.bal,d.arr+fresh(d));
     if(!live){ds.forEach(d=>{const p=due(d);if(p>0)put(d,p)})}
@@ -667,13 +667,14 @@ function simulate(debts,budget,mode,how,det){
       if(pool<0){const u=Math.min(spare,-pool);spare-=u;hole=-pool-u;pool=0}
       const L=ds.map(d=>({d,a:due(d),f:fresh(d),old:d.once?m>d.fm:d.arr>0.5})).filter(z=>z.a>0),D=sum(L,z=>z.a);
       let rem=pool;if(D>rem){const u=Math.min(spare,D-rem);spare-=u;rem+=u}
+      cap[m]=Math.min(rem,D);
       /* det guarda el pago completo que toca; el arrastre entre meses lo hace ledger() con el calendario */
       L.forEach(z=>{if(det&&z.f>0)(det[m]=det[m]||[]).push({id:z.d.id,t:'min',a:z.f})});
       L.sort((x,y)=>y.old-x.old||x.d.due-y.d.due).forEach(z=>{const p=Math.min(rem,z.a),q=z.a-p;rem-=p;put(z.d,p);if(q>0.5&&m===z.d.fm)miss[z.d.id]=q;z.d.arr=z.d.once||(m===1&&z.d.pd)?0:q});
       if(rem>0.5){
         const M=b.mins+sum(L.filter(z=>z.d.once),z=>z.a);let ex=clamp(M+b.f*Math.max(0,pool-M)-D,0,rem);
         const up=ds.filter(d=>d.once&&d.fm>m).sort((x,y)=>x.fm-y.fm||x.due-y.due);
-        let nd=clamp((need[m]||0)-spare-sum(up,d=>Math.max(0,d.b0-d.bal)),0,rem);ex=Math.max(0,ex-nd);
+        let nd=clamp((need[m]||0)-spare-sum(up,d=>Math.max(0,d.b0-d.bal)),0,rem);ex=Math.max(0,ex-nd);cap[m]+=ex+nd;
         up.forEach(d=>{const p=Math.min(nd,d.bal);if(p<=0.5)return;nd-=p;rem-=p;pre[d.id]=(pre[d.id]||0)+p;put(d,p,'extra',{pre:1})});
         if(nd>0.5){spare+=nd;rem-=nd}
         if(mode==='ava')ds.filter(d=>d.bal>0.5).sort((x,y)=>rk[x.id]-rk[y.id]).forEach(d=>{const p=Math.min(ex,d.bal);if(p<=0.5)return;ex-=p;rem-=p;put(d,p,'extra')});
@@ -682,7 +683,7 @@ function simulate(debts,budget,mode,how,det){
     }
     pays.push(paid);ds.forEach(d=>{if(d.bal<=0.5&&!payoff[d.id]){payoff[d.id]=m;d.bal=0;d.arr=0}});
   }
-  return{months:m,interest,payoff,first,pays,left,pre,miss,hole,spare,done:ds.every(d=>d.bal<=0.5)};
+  return{months:m,interest,payoff,by,cap,rk,first,pays,left,pre,miss,hole,spare,done:ds.every(d=>d.bal<=0.5)};
 }
 /* sin día de pago no hay fecha límite: se identifica por mes (antes esto rompía toda la app) */
 const pkey=it=>`${it.due?iso(it.due):iso(t0()).slice(0,7)}|${it.id}|${it.type}`;
@@ -816,11 +817,23 @@ function compute(){
     progress:base>0?1-total/base:(debts.length?0:1),saved:mn.done?Math.max(0,mn.interest-ava.interest):null,
     under:intD.filter(d=>!d.once&&(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,s30.first,diff(w0.st,w0.en)),ws:weekStats()};
 }
-function payoffDate(d,months){const T=t0();if(d.once&&d.start&&months===calM(d)){const x=pDate(d.start);return x<T?T:x}
-  /* se liquida en ese mes, a más tardar cuando cae el último cobro */
-  const st=monthAt(months-1),y=st.getFullYear(),m=st.getMonth();let li=null;for(let k=dim(y,m);k>=1&&!li;k--){const z=new Date(y,m,k);if(S.incomes.some(x=>incOn(x,z)))li=z}
-  const a=+d.due>0&&!d.once?onDay(y,m,+d.due):st,r=li&&li>a?li:a;return r<T?T:r}
-function endDate(debts,sim){if(!debts.length||!sim.done)return null;let best=null;debts.forEach(d=>{const dt=payoffDate(d,sim.payoff[d.id]||sim.months);if(!best||dt>best)best=dt});return best}
+/* el día en que terminas una deuda: cada cobro de ese mes aporta su parte a tus pagos y se toma el cobro con el que ya se completa,
+   no el fin de mes */
+function payoffDate(d,months,sim){const T=t0();if(d.once&&d.start&&months===calM(d)){const x=pDate(d.start);return x<T?T:x}
+  const st=months>1?monthAt(months-1):T,y=st.getFullYear(),m=st.getMonth(),b=sim.by[months],cap=sim.cap[months]||0,rk=sim.rk;
+  /* antes que esta: los mínimos de todas y el extra de las que van primero en tu orden */
+  const need=sum(Object.values(b.min),v=>v)+sum(Object.keys(b.ex).filter(k=>rk[k]<=rk[d.id]),k=>b.ex[k]);
+  const L=[];for(let k=st.getDate();k<=dim(y,m);k++){const z=new Date(y,m,k),a=sum(S.incomes,x=>incOn(x,z)&&(months>2||!isGot(x,z))?amtOn(x,z):0);if(a>0)L.push([z,a])}
+  /* este mes, tu saldo ya está disponible desde hoy */
+  const now=months===1&&S.settings.cashOn?Math.max(0,+S.settings.cash||0):0,tot=now+sum(L,x=>x[1]);
+  if(!L.length||tot<=0||cap<=0)return st;
+  let c=now;if(c/tot*cap>=need-0.5)return st;
+  for(const[z,a]of L){c+=a;if(c/tot*cap>=need-0.5)return z}
+  return L[L.length-1][0]}
+/* "2 meses y 10 días" en vez de redondear a meses completos */
+function spanTxt(f){const T=t0();if(!f||f<=T)return'hoy';let n=0;while(onDay(T.getFullYear(),T.getMonth()+n+1,T.getDate())<=f)n++;
+  const k=diff(onDay(T.getFullYear(),T.getMonth()+n,T.getDate()),f),a=n?`${n} ${n===1?'mes':'meses'}`:'',b=k?`${k} ${k===1?'día':'días'}`:'';return a&&b?`${a} y ${b}`:a||b}
+function endDate(debts,sim){if(!debts.length||!sim.done)return null;let best=null;debts.forEach(d=>{const dt=payoffDate(d,sim.payoff[d.id]||sim.months,sim);if(!best||dt>best)best=dt});return best}
 function freeDate(p){return endDate(p.debts,p.ava)}
 /* opciones de plazo con tus ingresos reales de cada mes */
 function planOptions(p){
@@ -1276,11 +1289,11 @@ function renderFlujo(p){
 function renderDeudas(p){
   const fd=freeDate(p);let h=header('Deudas',{plus:'add-debt'});
   h+=`<div class="card"><div class="k">Deuda total</div><div class="hero r">${cu(p.total)}</div>
-    ${p.debts.length?(p.ava.done?`<div style="margin-top:16px">${pbar(clamp(p.progress,0,1))}</div><div class="row small" style="margin-top:8px"><span>${Math.min(99,Math.round(clamp(p.progress,0,1)*100))}% pagado</span><span>${fd?`Libre en ${fMY(fd)}`:''}</span></div>`
+    ${p.debts.length?(p.ava.done?`<div style="margin-top:16px">${pbar(clamp(p.progress,0,1))}</div><div class="row small" style="margin-top:8px"><span>${Math.min(99,Math.round(clamp(p.progress,0,1)*100))}% pagado</span><span>${fd?`Libre el ${fd.getDate()} ${fMY(fd)}`:''}</span></div>`
       :`<div class="alert" style="margin-top:14px">${ic('alert',18)}<div>Con este pago la deuda no se liquida. Sube la agresividad en Ajustes o recorta fijos.</div></div>`):''}
     ${p.under.map(u=>`<div class="warn">${ic('alert',16)}<div>El mínimo de ${esc(u.d.name)} no cubre su interés (unos ${money(u.int)} al mes). Si solo pagas el mínimo, esa deuda crece.</div></div>`).join('')}
   </div>`;
-  const L=p.list,liq=d=>{const mo=p.ava.payoff[d.id];return mo?fMY(payoffDate(d,mo)):'—'};
+  const L=p.list,liq=d=>{const mo=p.ava.payoff[d.id];return mo?(x=>`${x.getDate()} ${fMY(x)}`)(payoffDate(d,mo,p.ava)):'—'};
   if(L.length){const d=L[0];
     h+=`<div class="card focus tap" data-act="debt" data-id="${d.id}" role="button"><div class="row"><div class="k">${L.length>1?'Vas por esta':'Tu deuda'}</div></div>
       <div class="fn">${esc(d.name)}</div><div style="margin-top:14px">${pbar(pctOf(d),'xl')}</div>
@@ -1291,19 +1304,19 @@ function renderDeudas(p){
     const why={ava:'Primero la de tasa más alta. Es la que menos intereses te cobra.',snow:'Primero la más chica, para liquidar una pronto.',custom:'Arrastra para decidir cuál va primero.'}[how]||'';
     const cost=!p.ava.done||how==='ava'?'':more>1?` Pagas ${money(more)} más de interés que con "Menos interés".`:' No te cuesta interés extra.';
     h+=`<div class="sec"><h2>Tu orden</h2></div><div class="list"><div class="ord"><div class="seg" style="--n:3"><span class="knob" style="transform:translateX(${oi*100}%)"></span>${ORDERS.map(([v,l])=>`<button data-act="order" data-v="${v}">${l}</button>`).join('')}</div><div class="small">${why}${cost}</div></div>
-      <div id="sort">${L.map((d,i)=>`<div class="dr" data-act="debt" data-id="${d.id}" role="button"><span class="rk">${i+1}</span><div class="main"><div class="t"><span>${esc(d.name)}</span><b>${mH(d.balance)}</b></div>${pbar(pctOf(d),'s')}<div class="s"><span>La terminas en ${liq(d)}</span></div></div><span class="grip" data-grip aria-label="Mover">${ic('grip',22)}</span></div>`).join('')}</div></div>`;
+      <div id="sort">${L.map((d,i)=>`<div class="dr" data-act="debt" data-id="${d.id}" role="button"><span class="rk">${i+1}</span><div class="main"><div class="t"><span>${esc(d.name)}</span><b>${mH(d.balance)}</b></div>${pbar(pctOf(d),'s')}<div class="s"><span>La terminas el ${liq(d)}</span></div></div><span class="grip" data-grip aria-label="Mover">${ic('grip',22)}</span></div>`).join('')}</div></div>`;
   }
   const opts=planOptions(p),plan=+S.settings.plan||0;
   if(opts.length){
     const optRow=(o,on)=>`<button class="li" data-act="plan" data-v="${o.n}"><span class="chk ${on?'on':''}">${ic('check',16)}</span>
-      <div class="main"><div class="t">${o.n} ${o.n===1?'mes':'meses'}${o.fastest?' <span class="pill r">Lo más rápido</span>':''}</div><div class="s">Este mes pagas ${money(o.pay)} · te quedan ${money(o.left)}</div></div>
-      <div class="v">${o.end?fMY(o.end):''}<div class="s">${money(o.int)} interés</div></div></button>`;
+      <div class="main"><div class="t">${o.end?cap(spanTxt(o.end)):`${o.n} ${o.n===1?'mes':'meses'}`}</div>${o.fastest?'<div class="s"><b class="green">Lo más rápido</b></div>':''}<div class="s">Este mes pagas ${money(o.pay)} · te quedan ${money(o.left)}</div></div>
+      <div class="v">${o.end?`${o.end.getDate()} ${fMY(o.end)}`:''}<div class="s">${money(o.int)} interés</div></div></button>`;
     const extra=`<div class="sub3" style="margin:0 20px 16px"><div><span class="l">Al mes</span><b>${mH(p.budget)}</b></div><div><span class="l">Interés</span><b>${p.ava.done?mH(p.ava.interest):'—'}</b></div><div><span class="l">Ahorras</span><b class="green">${p.saved>0.5?mH(p.saved):'—'}</b></div></div>`;
     let pl=`${extra}<div class="list">${opts.map(o=>optRow(o,plan===o.n)).join('')}
       <button class="li" data-act="plan" data-v="0"><span class="chk ${!plan?'on':''}">${ic('check',16)}</span><div class="main"><div class="t">Automático</div><div class="s">Pagas el ${S.settings.aggr}% de lo que te sobra (cámbialo en Ajustes)</div></div></button></div>`;
     if(plan&&!opts.some(o=>o.n===plan))pl+=`<p class="foot">${p.planInfo&&p.planInfo.tight?`<span class="red">Con tus ingresos actuales ya no alcanzas a terminar en ${plan} meses.</span> Se usa todo tu sobrante.`:`Tu plan de ${plan} meses sigue activo.`} Elige otra opción si quieres ajustarlo.</p>`;
     else pl+=`<p class="foot">Las opciones usan lo que de verdad entra cada mes (mira "Mes a mes" en Flujo). El pago cambia según lo que ganes ese mes; "te quedan" es para gastar y para tus metas.</p>`;
-    h+=fold('plan','¿Cuándo quieres terminar?',plan?`En ${plan} ${plan===1?'mes':'meses'}`:`Automático${p.ava.done?` · ${mShow(p.ava.months)} ${mShow(p.ava.months)===1?'mes':'meses'}`:''}`,pl);
+    h+=fold('plan','¿Cuándo quieres terminar?',`${plan?'':'Automático · '}${fd?(x=>x==='hoy'?'hoy':`en ${x}`)(spanTxt(fd)):'no se termina'}`.replace(/^./,c=>c.toUpperCase()),pl);
   }
   if(p.sched.length){
     let pc=`<div class="list">`;
@@ -1454,7 +1467,7 @@ function animate(view){
   view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
 /* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
-const VERSION='3.0 · 23 dic 2026';
+const VERSION='3.1 · 23 dic 2026';
 let lastErr='';
 function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
   return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
@@ -1610,7 +1623,7 @@ function debtDetail(id){
     body:`<div class="dh"><div class="small">${done?'Liquidada':'Te falta'}</div><div class="hero r ${done?'green':''}">${mH(done?0:d.balance)}</div>
         <div style="margin:18px 0 0">${pbar(pctOf(d),'xl')}</div>
         <div class="pf" style="text-align:left"><div><span class="l">Llevas pagado</span><b class="green">${mH(paidOf(d))}</b></div><div style="text-align:center"><span class="l">Avance</span><b>${pctTxt(d)}%</b></div><div><span class="l">Debías</span><b>${mH(d.orig)}</b></div></div></div>
-      ${done?'':`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Lugar en tu orden</span><b>${rank+1} de ${p.list.length}</b></div><div class="stat"><span class="l">Este mes</span><b>${mH(p.first30[id]||0)}</b></div><div class="stat"><span class="l">Liquidas</span><b>${mo?fMY(payoffDate(d,mo)):'—'}</b></div><div class="stat"><span class="l">Tasa anual</span><b>${+d.apr>0?kgs(d.apr)+'%':'Sin interés'}</b></div>
+      ${done?'':`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Lugar en tu orden</span><b>${rank+1} de ${p.list.length}</b></div><div class="stat"><span class="l">Este mes</span><b>${mH(p.first30[id]||0)}</b></div><div class="stat"><span class="l">Liquidas</span><b style="font-size:18px">${mo?(x=>`${x.getDate()} ${fMY(x)}`)(payoffDate(d,mo,p.ava)):'—'}</b></div><div class="stat"><span class="l">Tasa anual</span><b>${+d.apr>0?kgs(d.apr)+'%':'Sin interés'}</b></div>
         <div class="stat"><span class="l">${d.once?'Pago único':'Próximo pago'}</span><b style="font-size:18px">${dueOf(d)?`${dueOf(d).getDate()} ${fMY(dueOf(d))}`:'Sin fecha'}</b></div><div class="stat"><span class="l">${d.once?'Se paga':dKind(d)==='card'?'Mínimo':'Pago al mes'}</span><b>${d.once?mH(d.balance):+d.min>0?mH(Math.min(d.min,d.balance)):'—'}</b></div></div>`}
       ${u?`<div class="warn" style="margin:0 4px 16px">${ic('alert',16)}<div>Tu mínimo no cubre el interés del mes (unos ${money(u.int)}). Paga más que eso o la deuda crece.</div></div>`:''}
       <div class="btns">${done?'':'<button class="btn-p" id="dPay">Abonar</button>'}${!done&&rank>0?'<button class="btn-s" id="dTop">Pagar esta primero</button>':''}<button class="btn-s" id="dEdit">Editar deuda</button></div>
