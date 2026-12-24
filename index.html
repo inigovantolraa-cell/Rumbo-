@@ -656,7 +656,7 @@ function simulate(debts,budget,mode,how,det,fc=0){
     const dueIn=k=>sum(ds,d=>d.once?(d.fm===k?d.b0:0):k>=d.fm?Math.min(d.min,Math.max(0,d.b0-d.min*(k-d.fm))):0);
     for(let k=L-1;k>=1;k--)need[k]=Math.max(0,(need[k+1]||0)+dueIn(k+1)-budget(k+1).net)}
   while(ds.some(d=>d.bal>0.5)&&m<600){
-    m++;let paid=0;const bm=by[m]={min:{},ex:{}};
+    m++;let paid=0;const bm=by[m]={min:{},ex:{},old:{},sh:{}};
     ds.forEach(d=>{if(d.bal>0.5){const i=d.bal*d.apr/1200*(m===1&&FM===calM?f1:1);d.bal+=i;interest+=i}});
     const put=(d,p,t,x)=>{const q=t?bm.ex:bm.min;q[d.id]=(q[d.id]||0)+p;d.bal-=p;paid+=p;if(m===1)first[d.id]+=p;if(det&&t)(det[m]=det[m]||[]).push({id:d.id,t,a:p,...x})};
     const fresh=d=>d.bal<=0.5||m<d.fm?0:d.once?(m===d.fm?d.bal:0):Math.min(d.min,Math.max(0,d.bal-d.arr));
@@ -670,7 +670,7 @@ function simulate(debts,budget,mode,how,det,fc=0){
       cap[m]=Math.min(rem,D);const fx=m===1?Math.min(Math.max(0,fc),spare):0;spare-=fx;rem+=fx;
       /* det guarda el pago completo que toca; el arrastre entre meses lo hace ledger() con el calendario */
       L.forEach(z=>{if(det&&z.f>0)(det[m]=det[m]||[]).push({id:z.d.id,t:'min',a:z.f})});
-      L.sort((x,y)=>y.old-x.old||x.d.due-y.d.due).forEach(z=>{const p=Math.min(rem,z.a),q=z.a-p;rem-=p;put(z.d,p);if(q>0.5&&m===z.d.fm)miss[z.d.id]=q;z.d.arr=z.d.once||(m===1&&z.d.pd)?0:q});
+      L.sort((x,y)=>y.old-x.old||x.d.due-y.d.due).forEach(z=>{const p=Math.min(rem,z.a),q=z.a-p;rem-=p;put(z.d,p);if(z.a-z.f>0.5||z.old)bm.old[z.d.id]=z.d.once?(m>z.d.fm?z.a:0):Math.max(0,z.a-z.f);if(q>0.5){bm.sh[z.d.id]=q;if(m===z.d.fm)miss[z.d.id]=q}z.d.arr=z.d.once||(m===1&&z.d.pd)?0:q});
       if(rem>0.5){
         const M=b.mins+sum(L.filter(z=>z.d.once),z=>z.a);let ex=clamp(M+b.f*Math.max(0,pool-M)-D,0,rem-fx);const ex0=ex;ex+=fx;
         const up=ds.filter(d=>d.once&&d.fm>m).sort((x,y)=>x.fm-y.fm||x.due-y.due);
@@ -688,41 +688,18 @@ function simulate(debts,budget,mode,how,det,fc=0){
 }
 /* sin día de pago no hay fecha límite: se identifica por mes (antes esto rompía toda la app) */
 const pkey=it=>`${it.due?iso(it.due):iso(t0()).slice(0,7)}|${it.id}|${it.type}`;
-/* Cruza cobros contra cortes y fechas límite: mínimos dentro de la ventana corte→límite en el primer día con flujo suficiente;
-   el extra va a la primera de tu orden en el primer día posible (idealmente antes del corte). */
-/* E = días que cubre este ciclo; no se comparan pagos de este mes contra gastos del que sigue */
-function schedule(debts,first,E=30){
-  const T=t0(),N=Math.max(1,E),flow=Array(N).fill(0);
-  for(let k=0;k<N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
-    S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))flow[k]+=amtOn(x,d)});
-    S.expenses.forEach(x=>{if(Math.min(+x.day,L)===dd&&!isGot(x,d))flow[k]-=+x.amount})}
-  const cum=[];flow.reduce((s,v,i)=>(cum[i]=s+v),+S.settings.cash||0);
-  const pay=Array(N).fill(0);
-  const avail=t=>{let run=0,mn=Infinity;for(let s=0;s<N;s++){run+=pay[s];if(s>=t)mn=Math.min(mn,cum[s]-run)}return mn};
-  const items=[];
-  debts.filter(d=>dueOf(d)&&firstM(d)===1).map(d=>{const due=dueOf(d);return{d,due,cut:+d.cut>0?prevOcc(+d.cut,addDays(due,1)):null}}).sort((a,b)=>a.due-b.due||b.d.apr-a.d.apr).forEach(({d,due,cut})=>{
-    const a=minOf(d);if(a<1)return;
-    /* ya pagado: salió de tu débito, no se vuelve a contar */
-    if(S.paid[pkey({due,id:d.id,type:'min'})]){items.push({id:d.id,name:d.name,type:'min',once:!!d.once,amount:a,date:due,due,cut,ok:true});return}
-    const dl=clamp(diff(T,due),0,N-1),ws=cut?Math.min(dl,Math.max(0,diff(T,cut)+1)):0;
-    let t=-1;for(let k=ws;k<=dl;k++){if(avail(k)>=a){t=k;break}}
-    const ok=t>=0;if(!ok)t=dl;pay[t]+=a;items.push({id:d.id,name:d.name,type:'min',once:!!d.once,amount:a,date:addDays(T,t),due,cut,ok});
-  });
-  /* lo que ya abonaste de extra en este ciclo se descuenta del total, para no pedirte de más */
-  const xkey=d=>pkey({due:dueOf(d),id:d.id,type:'extra'}),xraw=d=>Math.max(0,(first[d.id]||0)-(dueOf(d)?minOf(d):0));
-  /* con saldo, lo que ya abonaste salió de tu débito y no hay que descontarlo otra vez */
-  let xl=S.settings.cashOn?Infinity:Math.max(0,sum(debts,xraw)-sum(S.debts,d=>{const k=xkey(d);return sum(d.log.filter(l=>l.k===k||l.p===k),l=>l.a)}));
-  ordered(debts).forEach(d=>{
-    if(d.once&&firstM(d)===1)return;
-    const xk=xkey(d),a=S.paid[xk]?xraw(d):Math.min(xraw(d),xl);if(a<1)return;
-    if(!S.paid[xk])xl-=a;
-    if(S.paid[xk]){items.push({id:d.id,name:d.name,type:'extra',amount:a,date:dueOf(d)||T,due:dueOf(d),ok:true});return}
-    const cut=+d.cut>0?nextOcc(+d.cut,T):null,pref=cut?diff(T,cut):-1;
-    let t=-1;for(let k=0;k<N;k++){if(avail(k)>=a){t=k;break}}
-    const ok=t>=0;if(!ok)t=N-1;pay[t]+=a;
-    items.push({id:d.id,name:d.name,type:'extra',amount:a,date:addDays(T,t),due:dueOf(d),cut,beforeCut:!!cut&&ok&&t<=pref,ok});
-  });
-  return items.sort((a,b)=>a.date-b.date||(a.type==='min'?-1:1));
+/* Pagos de los próximos E días: son exactamente los del calendario de cada deuda, no una cuenta aparte.
+   type min = con este se cumple el pago obligatorio del ciclo; short = lo que ese pago pide y el plan no alcanza a cubrir */
+function schedule(debts,sim,E){
+  const T=t0(),FD=fundPlan(sim),out=[],by=Object.fromEntries(debts.map(d=>[d.id,d])),L=payPlan(sim).filter(o=>diff(T,o.d)<E),last={};
+  const cutOf=(d,due)=>+d.cut>0&&due?prevOcc(+d.cut,addDays(due,1)):null;
+  L.forEach(o=>{if((o.mn||0)>0.5&&o.due)last[o.id]=o});
+  L.forEach(o=>{const d=by[o.id],m=last[o.id]===o,due=m?o.due:dueOf(d),sh=m?sim.miss[o.id]||0:0,cx=+d.cut>0?nextOcc(+d.cut,T):null;
+    out.push({id:d.id,name:d.name,type:m?'min':'extra',once:!!d.once,amount:o.a,mn:o.mn||0,short:sh,date:o.d,due,cut:m?cutOf(d,due):cx,beforeCut:!m&&!!cx&&o.d<=cx,ok:!(FD.get(o).miss>0.5)&&sh<=0.5})});
+  debts.forEach(d=>{const due=dueOf(d);if(!due||diff(T,due)>=E)return;const pd=S.paid[pkey({due,id:d.id,type:'min'})];
+    if(pd)out.push({id:d.id,name:d.name,type:'min',once:!!d.once,amount:pd.amt||0,mn:pd.amt||0,short:0,date:due,due,cut:null,ok:true,paid:true});
+    else if(!last[d.id]&&(sim.miss[d.id]||0)>0.5)out.push({id:d.id,name:d.name,type:'min',once:!!d.once,amount:0,mn:0,short:sim.miss[d.id],date:due<T?T:due,due,cut:cutOf(d,due),ok:false})});
+  return out.sort((a,b)=>a.date-b.date||(a.type===b.type?0:a.type==='min'?-1:1));
 }
 function goalBase(g){
   const T=t0(),end=pDate(g.date),days=Math.max(0,diff(T,end)),rem=Math.max(0,(+g.target||0)-(+g.saved||0));
@@ -731,9 +708,9 @@ function goalBase(g){
 }
 /* B[k] = lo que puedes apartar en cada mes que viene: lo que de verdad entra − fijos − lo que ese mes se va a deudas.
    Así, cuando terminas de pagar, ese dinero ya cuenta para tus metas. Primero se llena la de fecha más cercana. */
-function goalsInfo(W,B){
+function goalsInfo(W,B,now){
   const list=S.goals.map(goalBase),act=list.filter(x=>!x.done).sort((a,b)=>a.end-b.end),need=sum(act,x=>x.monthly);
-  const T=t0(),now=B[0]||0,left=[...B];let k=0,cum=0,must=0;
+  const T=t0(),left=[...B];let k=0,cum=0,must=0;
   /* cuánto se junta de aquí a una fecha, sin contar este mes si from=1 */
   const until=(end,from=0)=>{let t=0;for(let i=from;i<W.length&&W[i].st<end;i++)t+=B[i]*clamp(diff(W[i].st,end)/Math.max(1,diff(W[i].st,W[i].en)),0,1);return t};
   act.forEach(x=>{
@@ -775,6 +752,8 @@ function monthWindows(N=120){
   for(let i=0;i<N;i++){const st=onDay(T.getFullYear(),T.getMonth()+i,day),en=onDay(T.getFullYear(),T.getMonth()+i+1,day);let inc=0,fix=0;
     for(let d=new Date(st);d<en;d.setDate(d.getDate()+1)){const L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
       S.incomes.forEach(x=>{if(incOn(x,d)&&!(on&&!i&&isGot(x,d)))inc+=amtOn(x,d)});S.expenses.forEach(x=>{if(Math.min(+x.day,L)===dd&&!(on&&!i&&isGot(x,d)))fix+=+x.amount})}
+    /* un fijo atrasado también hay que pagarlo */
+    if(!i)S.expenses.forEach(x=>{if(lateOf(x))fix+=+x.amount});
     out.push({st,en,inc,fix,label:en>st?addDays(en,-1):st})}
   return out;
 }
@@ -800,26 +779,34 @@ function fracFor(debts,W,n){
   for(let i=0;i<24;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}
   return hi;
 }
+/* lo que pasa en los próximos 30 días con un plan: pay = lo que se va a deudas, end = débito + cobros − fijos − pay,
+   spend = lo que te queda libre para gastar y metas. "Hoy", "Flujo" y las opciones de "Deudas" usan esta misma cuenta */
+function win30(sim,W,w0){
+  const T=t0(),E=diff(w0.st,w0.en),pay=sum(payPlan(sim).filter(o=>diff(T,o.d)<E),o=>o.a),end=(S.settings.cashOn?+S.settings.cash||0:0)+w0.inc-w0.fix-pay,R=roomFor(W,sim);
+  const nx=w0.en.getMonth()===T.getMonth()?0:(w0.en.getDate()-1)/dim(w0.en.getFullYear(),w0.en.getMonth());
+  const k=Math.max(0,+S.settings.colchon||0),own=S.settings.cashOn?Math.min(k,Math.max(0,+S.settings.cash||0)):0;
+  return{pay,end,spend:Math.max(0,Math.min(end-own,sim.debts.length?R[0]+nx*(R[1]||0):w0.inc-w0.fix))};
+}
 function compute(){
   FLOW=null;
-  const debts=S.debts.filter(d=>+d.balance>0.5),W=calWindows(),W30=monthWindows(61),w0=W30[0];
+  const debts=S.debts.filter(d=>+d.balance>0.5),W=calWindows(),w0=monthWindows(1)[0],E=diff(w0.st,w0.en);
   const mins=sum(debts,minOf),inc=w0.inc,fix=w0.fix;
   const surplus=inc-fix-mins,aggr=(+S.settings.aggr||60)/100,plan=+S.settings.plan||0;
   let f=aggr,planInfo=null;
   /* -1 = lo más rápido: todo lo que sobra va a deudas */
   if(plan<0)f=1;else if(plan&&debts.length){const x=fracFor(debts,W,plan);f=x==null?1:x;planInfo={n:plan,tight:x==null}}
-  const bf=budgetFn(W,debts,f),fc=cashFree(debts,bf),s30=simulate(debts,budgetFn(W30,debts,f,firstM),'ava',undefined,undefined,fc);
+  const bf=budgetFn(W,debts,f),fc=cashFree(debts,bf);
   /* el comparativo "solo mínimos" usa solo deudas con interés: una deuda sin tasa ni mínimo nunca terminaría y rompería la cuenta */
   const intD=debts.filter(d=>+d.apr>0);
   const det={},ava=simulate(debts,bf,'ava',undefined,det,fc),mn=simulate(intD,sum(intD,d=>Math.min(+d.min||0,+d.balance)),'min'),total=sum(debts,d=>d.balance),base=Math.max(+S.settings.baseline||0,sum(S.debts,d=>d.orig),total),cheap=S.settings.order==='ava'?ava:simulate(debts,bf,'ava','ava',undefined,fc);
-  /* el extra nunca pasa de lo que de verdad debes */
-  const extra=surplus>0?clamp((s30.pays[0]||0)-s30.fcu-mins,0,surplus):0,budget=mins+extra,room=roomFor(W,ava),spend=surplus>0?Math.max(0,Math.min(surplus-extra,s30.left.length?s30.left[0]:Infinity)):0;
+  /* próximos 30 días: todo sale del mismo plan */
+  const room=roomFor(W,ava),win=win30(ava,W,w0),budget=win.pay,spend=win.spend;
   /* pagos que caen después de este ciclo. save = lo que hay que abonarle antes para que quepa; short = lo que ese mes no se alcanza a pagar y pasa al siguiente */
   const later=debts.filter(d=>dueOf(d)&&firstM(d)>1).map(d=>({d,m:firstM(d),due:dueOf(d),amt:d.once?+d.balance:Math.min(+d.min||0,+d.balance),short:ava.miss[d.id]||0,save:ava.pre[d.id]||0})).sort((a,b)=>a.due-b.due);
-  const T=t0(),D=dim(T.getFullYear(),T.getMonth()),gk1=(S.settings.gpct??50)/100,gk2=(S.settings.gpct2??100)/100,/* mes en que ya no debes nada: desde ahí (con lo que sobra de liquidar) aplica el % sin deudas */freeAt=!debts.length?0:ava.done?Math.max(1,ava.months-1):Infinity,grate=i=>!S.goals.length?0:i>=freeAt?gk2:gk1,gBudget=spend*grate(0),G=goalsInfo(W,room.map((v,i)=>Math.min(i?Infinity:gBudget,grate(i)*v))),toGoals=G.put,free=Math.max(0,spend-toGoals);
-  return{first30:s30.first,det,room,grate,freeAt,debts,base,cheap,later,list:ordered(debts),inc,fix,mins,surplus,extra,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
+  const T=t0(),D=E,gk1=(S.settings.gpct??50)/100,gk2=(S.settings.gpct2??100)/100,/* mes en que ya no debes nada: desde ahí (con lo que sobra de liquidar) aplica el % sin deudas */freeAt=!debts.length?0:ava.done?Math.max(1,ava.months-1):Infinity,grate=i=>!S.goals.length?0:i>=freeAt?gk2:gk1,gBudget=spend*grate(0),G=goalsInfo(W,room.map((v,i)=>grate(i)*v),gBudget),toGoals=G.put,free=Math.max(0,spend-toGoals);
+  return{w0,E,win,end:win.end,keep:win.end-toGoals-free,det,room,grate,freeAt,debts,base,cheap,later,list:ordered(debts),inc,fix,mins,surplus,spend,budget,planInfo,W,f,bf,ava,mn,total,D,G,gBudget,toGoals,free,week:free/D*7,
     progress:base>0?1-total/base:(debts.length?0:1),saved:mn.done?Math.max(0,mn.interest-ava.interest):null,
-    under:intD.filter(d=>!d.once&&(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,s30.first,diff(w0.st,w0.en)),ws:weekStats()};
+    under:intD.filter(d=>!d.once&&(+d.min||0)<=d.balance*d.apr/1200).map(d=>({d,int:d.balance*d.apr/1200})),sched:schedule(debts,ava,E),ws:weekStats()};
 }
 /* El plan con día y cantidad: es la única fuente de fechas de pago de la app.
    Los mínimos van en su fecha límite. Lo extra sale hoy de tu débito y después de cada cobro, en tu orden.
@@ -830,11 +817,11 @@ function payPlan(sim){
   for(let m=1;m<=Math.min(sim.months,120);m++){
     const st=m>1?monthAt(m-1):T,y=st.getFullYear(),mo=st.getMonth(),b=sim.by[m],cp=sim.cap[m]||0,L=[];
     for(let k=st.getDate();k<=dim(y,mo);k++){const z=new Date(y,mo,k);S.incomes.forEach(x=>{const a=incOn(x,z)&&(m>2||!isGot(x,z))?amtOn(x,z):0;if(a>0){const q=L[L.length-1];if(q&&+q.d===+z){q.a+=a;q.n.push(x.name)}else L.push({d:z,a,n:[x.name]})}})}
-    const tot=sum(L,x=>x.a),dueIn=d=>{const u=d.once?dueOf(d):+d.due>0?onDay(y,mo,+d.due):dueOf(d)?onDay(y,mo,dueOf(d).getDate()):null;return u?(u<st?st:u):null};
+    const tot=sum(L,x=>x.a),dueIn=d=>{const u=d.once?dueOf(d):+d.due>0?onDay(y,mo,+d.due):dueOf(d)?onDay(y,mo,dueOf(d).getDate()):null;return u?(u<st?st:u):null},real=d=>d.once?dueOf(d):+d.due>0?onDay(y,mo,+d.due):dueOf(d)?onDay(y,mo,dueOf(d).getDate()):null;
     const Q=[];let M=0;
     [...new Set([...Object.keys(b.min),...Object.keys(b.ex)])].forEach(id=>{const d=by[id],mn=b.min[id]||0,ex=b.ex[id]||0,u=dueIn(d);
-      if(mn>0&&(d.once||sim.payoff[id]!==m)){M+=mn;out.push({id,d:d.once&&u&&u.getMonth()!==mo?(L[0]||{d:st}).d:u||(L[0]||{d:st}).d,a:mn,src:d.once?'once':'min',n:[]});if(ex>0)Q.push({id,a:ex,lim:null})}
-      else if(mn+ex>0)Q.push({id,a:mn+ex,mn,lim:mn>0?u:null})});
+      if(mn>0&&(d.once||sim.payoff[id]!==m)){M+=mn;out.push({id,d:d.once&&u&&u.getMonth()!==mo?(L[0]||{d:st}).d:u||(L[0]||{d:st}).d,a:mn,mn,due:real(d),src:d.once?'once':'min',n:[]});if(ex>0)Q.push({id,a:ex,lim:null})}
+      else if(mn+ex>0)Q.push({id,a:mn+ex,mn,lim:mn>0?u:null,due:mn>0?real(d):null})});
     Q.sort((x,z)=>sim.rk[x.id]-sim.rk[z.id]);
     const src=[];if(m===1&&sim.fcu>0)src.push({d:T,a:sim.fcu,src:'cash',n:[]});
     let c=0,e=0;L.forEach(x=>{c+=x.a;const v=Math.max(0,c/tot*cp-M);src.push({d:x.d,a:Math.max(0,v-e),src:'inc',n:x.n});e=Math.max(e,v)});
@@ -842,27 +829,35 @@ function payPlan(sim){
     src[src.length-1].a=Infinity;let k=0;
     Q.forEach(q=>{let r=q.a,mn=q.mn||0;while(r>0.005){while(src[k].a<=0.005)k++;const z=src[k],a=Math.min(r,z.a);z.a-=a;r-=a;
       /* lo que caería después de la fecha límite se adelanta a ella, hasta completar el pago obligatorio */
-      if(q.lim&&z.d>q.lim&&mn>0.005){const u=Math.min(a,mn);mn-=u;out.push({id:q.id,d:q.lim,a:u,src:'min',n:[]});if(a-u>0.005)out.push({id:q.id,d:z.d,a:a-u,src:z.src,n:z.n})}
-      else{mn-=a;out.push({id:q.id,d:z.d,a,src:z.src,n:z.n})}}})}
+      if(q.lim&&z.d>q.lim&&mn>0.005){const u=Math.min(a,mn);mn-=u;out.push({id:q.id,d:q.lim,a:u,mn:u,due:q.due,src:'min',n:[]});if(a-u>0.005)out.push({id:q.id,d:z.d,a:a-u,src:z.src,n:z.n})}
+      else{const u=Math.max(0,Math.min(a,mn));mn-=a;out.push({id:q.id,d:z.d,a,mn:u,due:u>0.005?q.due:null,src:z.src,n:z.n})}}})}
   /* junta lo que cae el mismo día en la misma deuda */
-  const g={};out.forEach(o=>{const k=o.id+iso(o.d),r=g[k];if(r){r.a+=o.a;if(r.src!==o.src){r.mix=true;if(r.src==='min')r.src=o.src,r.n=o.n}}else g[k]={...o}});
+  const g={};out.forEach(o=>{const k=o.id+iso(o.d),r=g[k];if(r){r.a+=o.a;r.mn=(r.mn||0)+(o.mn||0);r.due=r.due||o.due;if(r.src!==o.src){r.mix=true;if(r.src==='min')r.src=o.src,r.n=o.n}}else g[k]={...o}});
   return sim.pl=Object.values(g).filter(o=>o.a>=0.5).sort((a,b)=>a.d-b.d||sim.rk[a.id]-sim.rk[b.id])}
 /* de qué dinero sale cada pago del plan: tu débito y cada cobro se van gastando en orden de fecha.
+   Cada cobro (lot) guarda cuánto te pagan completo (full) y a qué se fue cada peso (uses): full = suma de uses + a, siempre.
    parts = con qué se paga; miss = lo que ese día todavía no tienes; late = con qué se completa después */
 function fundPlan(sim){
-  if(sim.fd)return sim.fd;const T=t0(),pl=payPlan(sim),M=new Map(),lots=[],owe=[],by={};
-  const c0=S.settings.cashOn?Math.max(0,(+S.settings.cash||0)-Math.max(0,+S.settings.colchon||0)):0;if(c0>0)lots.push({n:'Tu débito',cash:1,d:T,a:c0});
+  if(sim.fd)return sim.fd;const T=t0(),pl=payPlan(sim),M=new Map(),lots=[],all=[],owe=[],by={},nm=Object.fromEntries(sim.debts.map(d=>[d.id,d.name]));
+  const add=l=>{l.full=l.a;l.uses=[];lots.push(l);all.push(l);return l},cash=S.settings.cashOn?Math.max(0,+S.settings.cash||0):0;
+  if(cash>0){const l=add({n:'Tu débito',cash:1,d:T,a:cash}),k=Math.min(cash,Math.max(0,+S.settings.colchon||0));if(k>0){l.a-=k;l.uses.push({n:'tus gastos',a:k})}}
   pl.forEach(o=>(by[diff(T,o.d)]=by[diff(T,o.d)]||[]).push(o));
-  const take=(need,to,first)=>{for(const l of first?[...lots.filter(first),...lots]:lots){if(need<=0.005)break;const a=Math.min(need,l.a);if(a<=0.005)continue;l.a-=a;need-=a;if(to){const q=to.find(z=>z.l===l);q?q.a+=a:to.push({l,n:l.n,d:l.d,cash:l.cash,a})}}return need};
-  const N=pl.length?Math.min(4000,diff(T,pl[pl.length-1].d)+62):0;
-  for(let k=0;k<=N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth());
-    S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))lots.push({n:x.name,d,a:amtOn(x,d)})});
-    while(owe.length){const w=owe[0];w.a=take(w.a,w.to);if(w.a>0.5)break;owe.shift()}
-    let g=0;S.expenses.forEach(x=>{if(Math.min(+x.day,L)===d.getDate()&&!isGot(x,d))g+=+x.amount;if(!k&&lateOf(x))g+=+x.amount});
-    g=take(g);if(g>0.5)owe.push({a:g});
-    (by[k]||[]).forEach(o=>{const f={parts:[],late:[],miss:0};M.set(o,f);const r=take(o.a,f.parts,o.src==='cash'?l=>l.cash:o.src==='inc'?l=>+l.d===+d:null);if(r>0.5){f.miss=r;owe.push({a:r,to:f.late})}});
+  const take=(need,u,to,first)=>{for(const l of first?[...lots.filter(first),...lots]:lots){if(need<=0.005)break;const a=Math.min(need,l.a);if(a<=0.005)continue;l.a-=a;need-=a;
+    const w=l.uses.find(z=>z.n===u.n&&z.o===u.o);w?w.a+=a:l.uses.push({...u,a});
+    if(to){const q=to.find(z=>z.l===l);q?q.a+=a:to.push({l,n:l.n,d:l.d,cash:l.cash,a})}}return need};
+  const N=pl.length?Math.min(4000,diff(T,pl[pl.length-1].d)+62):31,F=dayFlow(N),low=Array(N+2).fill(Infinity);
+  /* lo que puedes gastar cada día sale después de fijos y deudas, sin quitarle a ningún pago que viene */
+  {let b=lots.length?lots[0].a:0;for(let k=0;k<=N;k++){b+=F[k]-sum(by[k]||[],o=>o.a);low[k]=b}for(let k=N;k>=0;k--)low[k]=Math.min(low[k],low[k+1])}
+  let pend=0,spent=0;
+  for(let k=0;k<=N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth()),mi=(d.getFullYear()-T.getFullYear())*12+d.getMonth()-T.getMonth();
+    S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))add({id:x.id,n:x.name,d,a:amtOn(x,d)})});
+    while(owe.length){const w=owe[0];w.a=take(w.a,w.u,w.to);if(w.a>0.5)break;owe.shift()}
+    S.expenses.forEach(x=>{let g=0;if(Math.min(+x.day,L)===d.getDate()&&!isGot(x,d))g+=+x.amount;if(!k&&lateOf(x))g+=+x.amount;if(!g)return;const u={n:x.name};g=take(g,u);if(g>0.5)owe.push({a:g,u})});
+    (by[k]||[]).forEach(o=>{const f={parts:[],late:[],miss:0},u={n:nm[o.id],o};M.set(o,f);const r=take(o.a,u,f.parts,o.src==='cash'?l=>l.cash:o.src==='inc'?l=>+l.d===+d:null);if(r>0.5){f.miss=r;owe.push({a:r,u,to:f.late})}});
+    pend+=(sim.left[mi]||0)/(mi?L:L-T.getDate()+1);
+    const g=Math.min(pend,Math.max(0,low[k]-spent));if(g>0.005){const q=g-take(g,{n:'tus gastos'+(S.goals.length?' y metas':'')});pend-=q;spent+=q}
     for(let i=lots.length-1;i>=0;i--)if(lots[i].a<=0.005)lots.splice(i,1)}
-  return sim.fd=M}
+  sim.lots=all;return sim.fd=M}
 /* cuánto de tu débito se puede ir hoy a deudas sin que ningún día te quedes por debajo de tu colchón:
    se descuentan tus gastos fijos y los pagos de tus deudas hasta que caigan tus cobros */
 let FLOW=null;
@@ -874,6 +869,8 @@ function cashFree(debts,bf){
     pl.forEach(o=>{const k=diff(T,o.d);if(k<=N)out[k]+=o.a});let b=own,m=Infinity;for(let k=0;k<=N;k++){b+=F[k]-out[k];m=Math.min(m,b)}return m};
   /* al adelantar dinero también se mueven los pagos siguientes: se vuelve a revisar y se baja si algún día no alcanza */
   let fc=Math.max(0,Math.floor(low(0)+0.01));
+  /* sobrantes chiquitos se juntan: no te pide abonos de $50 cada día */
+  if(fc<Math.min(200,sum(debts,d=>d.balance)))return 0;
   for(let i=0;i<6&&fc>0;i++){const l=low(fc);if(l>=-1)return fc;fc=Math.max(0,Math.floor(fc+l))}
   return fc>0&&low(fc)<-1?0:fc;
 }
@@ -888,78 +885,62 @@ function planOptions(p){
   if(!p.debts.length)return[];
   const run=f=>{const b=budgetFn(p.W,p.debts,f);return simulate(p.debts,b,'ava',undefined,undefined,cashFree(p.debts,b))},fast=run(1);if(!fast.done)return[];
   const M=mShow(fast.months),cands=[...new Set([M,M+1,M+2,6,9,12,18,24].filter(n=>n>=M))].sort((a,b)=>a-b);
-  const out=[],s0=Math.max(0,p.surplus);
+  const out=[];
   for(const n of cands){if(out.length>=5)break;
     const f=n===M?1:fracFor(p.debts,p.W,n);if(f==null)continue;
     if(out.length&&f>=out[out.length-1].f-0.001)continue;
-    const sim=run(f),pay=p.mins+f*s0;
-    out.push({n:mShow(sim.months),v:n===M?-1:mShow(sim.months),f,pay,left:s0-f*s0,int:sim.interest,end:endDate(p.debts,sim),fastest:n===M});
+    const sim=run(f),w=win30(sim,p.W,p.w0);
+    out.push({n:mShow(sim.months),v:n===M?-1:mShow(sim.months),f,pay:w.pay,left:w.spend,int:sim.interest,end:endDate(p.debts,sim),fastest:n===M});
     if(f<=0.001)break}
   return out;
 }
 /* ---- mes de calendario: cuánto cobras, cuánto pagas y a quién ---- */
 const monthAt=i=>{const T=t0();return new Date(T.getFullYear(),T.getMonth()+i,1)};
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
-/* todos los pagos a deudas del plan con su fecha: salen del plan, mes por mes */
-function planPays(p){
-  if(p.pp)return p.pp;
-  const T=t0(),out=[],by=Object.fromEntries(p.debts.map(d=>[d.id,d]));
-  /* el extra se paga cuando ya cayó el último cobro de esa ventana */
-  const lastInc=w=>{for(let d=addDays(w.en,-1);d>=w.st;d=addDays(d,-1))if(S.incomes.some(x=>incOn(x,d)))return d;return w.st};
-  for(let m=1;m<=8;m++){const w=p.W[m-1];let li=null;(p.det[m]||[]).forEach(z=>{const d=by[z.id],b=dueOf(d);
-    const due=z.t==='min'&&b?(d.once?b:onDay(T.getFullYear(),T.getMonth()+m-1,+d.due||b.getDate())):null;
-    out.push({id:z.id,name:d.name,t:z.t,pre:z.pre,once:d.once&&z.t==='min',a:z.a,d:due?(due<T?T:due):m===1&&p.ava.fcu>0?T:(li=li||lastInc(w)),due})})}
-  return p.pp=out;
-}
 function baseMonth(i){
   const T=t0(),st=monthAt(i),y=st.getFullYear(),m=st.getMonth(),same=d=>d.getFullYear()===y&&d.getMonth()===m,ym=iso(st).slice(0,7),L=dim(y,m);
   /* st: ok = ya marcado, late = atrasado, past = ya pasó y no se marcó, next = pendiente */
   const item=(x,d)=>{const g=S.got[gk(x,d)],l=!g&&d<T?lateOf(x):null;return{id:x.id,name:x.name,a:g?+g.a:amtOn(x,d),d,g,st:g?'ok':d>=T?'next':l&&+l===+d?'late':'past'}};
   const inc=[],exp=[];
   for(let k=1;k<=L;k++){const d=new Date(y,m,k);S.incomes.forEach(x=>{if(incOn(x,d))inc.push(item(x,d))});S.expenses.forEach(x=>{if(Math.min(+x.day,L)===k)exp.push(item(x,d))})}
+  /* un fijo atrasado del mes pasado se paga ahora */
+  if(!i)S.expenses.forEach(x=>{const l=lateOf(x);if(l&&!same(l))exp.unshift(item(x,l))});
   /* un mínimo cuenta en el mes de su fecha límite aunque lo adelantes; lo demás, el día que lo pagaste */
   const paid=[];S.debts.forEach(d=>d.log.forEach(l=>{const k=String(l.k||''),mm=/^\d{4}-\d\d-\d\d\|.*\|min$/.test(k)?k.slice(0,7):String(l.d).slice(0,7);if(mm===ym&&+l.a>0)paid.push({id:d.id,name:d.name,a:+l.a,d:pDate(l.d)})}));
   const open=x=>x.st==='next'||x.st==='late',am=x=>x.a;
   const o={i,st,now:i===0,name:MONL[m],inc,exp,paid,tInc:sum(inc.filter(x=>x.st==='ok'||x.st==='next'),am),lInc:sum(inc.filter(x=>x.st==='next'),am),/* un cobro cuya fecha ya pasó no cuenta hasta que lo marques */noInc:inc.filter(x=>x.st==='late'||x.st==='past'),tExp:sum(exp,am),lExp:sum(exp.filter(open),am),tPaid:sum(paid,am),okExp:sum(exp.filter(x=>x.st==='ok'),am)};
   o.nOpen=exp.filter(open).length;return o;
 }
-/* mes a mes con arrastre: se paga lo que alcanza en orden de fecha (aunque sea un abono) y lo que falta pasa al mes siguiente.
-   Antes de dar algo por faltante, usa lo que haya sobrado en los meses anteriores. */
+/* mes a mes: los pagos son los mismos del plan (sim.by), no una cuenta aparte. pay = lo que sí se paga ese mes, miss = lo que pasa al siguiente.
+   Si un mes no alcanza con sus cobros, usa lo que haya sobrado en los meses anteriores. */
 function ledger(p){
   if(p.lg)return p.lg;
-  const L=[],T=t0(),on=S.settings.cashOn;let old=[],oldX=[];
+  const L=[],T=t0(),on=S.settings.cashOn,sim=p.ava,PL=payPlan(sim),since={};let carry=0;
   for(let i=0;i<8;i++){
-    const o=baseMonth(i),y=o.st.getFullYear(),m=o.st.getMonth(),mine=planPays(p).filter(z=>z.d.getFullYear()===y&&z.d.getMonth()===m);
-    let av=i?(i>1?o.tInc-o.tExp:o.lInc-o.lExp):on?(+S.settings.cash||0)+o.lInc-o.lExp:o.tInc-o.okExp-o.lExp-o.tPaid;
-    const must=[...old,...mine.filter(z=>z.t==='min').sort((a,b)=>a.d-b.d).map(z=>({...z,from:i}))],xs=[...oldX,...mine.filter(z=>z.t!=='min')];
-    const fx={id:'fix',name:'Gastos fijos',t:'min',a:0,from:i,d:o.st,due:null,fix:1,hid:1};
+    const o=baseMonth(i),y=o.st.getFullYear(),m=o.st.getMonth(),bm=sim.by[i+1]||{min:{},ex:{},old:{},sh:{}},nx=monthAt(i+1);
+    o.debts=[...new Set([bm.min,bm.ex,bm.sh].flatMap(Object.keys))].map(id=>{const d=p.debts.find(z=>z.id===id),mn=bm.min[id]||0,ex=bm.ex[id]||0,miss=bm.sh[id]||0,late=Math.min(bm.old[id]||0,mn+miss),
+        f=PL.find(q=>q.id===id&&q.d>=o.st&&q.d<nx),u=!dueOf(d)?null:d.once?dueOf(d):+d.due>0?onDay(y,m,+d.due):onDay(y,m,dueOf(d).getDate()),must=mn+miss-late;
+      const w={id,name:d.name,a:mn+ex+miss,min:must,extra:ex,late,from:late>0.5?since[id]??null:null,pre:(p.det[i+1]||[]).some(z=>z.id===id&&z.pre),miss,pay:mn+ex,d:f?f.d:i?o.st:T,due:must>0.5?u:null,once:!!d.once&&must>0.5};
+      if(miss>0.5){if(late<=0.5)since[id]=i}else delete since[id];return w}).filter(w=>w.a>=1);
+    const paid=sum(o.debts,w=>w.pay);
+    let net=(i?(i>1?o.tInc-o.tExp:o.lInc-o.lExp):on?(+S.settings.cash||0)+o.lInc-o.lExp:o.tInc-o.okExp-o.lExp-o.tPaid)-paid-carry;
     /* sin saldo no se sabe con cuánto cierras este mes: no se inventa un faltante */
-    if(av<0){if(i||on)fx.a=-av;av=0}
-    const all=[...(fx.a>0.5?[fx]:[]),...must];all.forEach(z=>{z.pay=z===fx?0:Math.min(av,z.a);av-=z.pay});
-    let lack=sum(all,z=>z.a-z.pay);o.used=0;o.usedFrom=[];o.aside=0;
-    for(let j=i-1;j>=(on?0:1)&&lack>0.5;j--){const u=Math.min(L[j].free,lack);if(u<1)continue;L[j].free-=u;L[j].aside+=u;L[j].asideFor=L[j].asideFor||o.name;lack-=u;o.used+=u;o.usedFrom.unshift(L[j].name);
-      let r=u;all.forEach(z=>{const q=Math.min(r,z.a-z.pay);z.pay+=q;r-=q})}
-    xs.forEach(z=>{z.pay=Math.min(av,z.a);av-=z.pay});
-    old=i||on?all.filter(z=>z.a-z.pay>0.5).map(z=>({...z,a:z.a-z.pay,hid:0,d:new Date(y,m+1,1)})):[];oldX=xs.filter(z=>z.a-z.pay>=1).map(z=>({...z,a:z.a-z.pay,d:new Date(y,m+1,1)}));
-    o.short=sum(old,z=>z.a);o.free=av;o.old=sum(must.filter(z=>z.from<i),z=>z.a);
-    const g={};[...must,...xs.map(z=>({...z,a:z.pay}))].forEach(z=>{if(z.a<1)return;const r=g[z.id]=g[z.id]||{id:z.id,name:z.name,a:0,min:0,extra:0,late:0,from:null,pre:false,miss:0,pay:0,d:z.d<T?T:z.d,due:null,once:false,fix:z.fix};
-      r.a+=z.a;r.pay+=z.pay;if(z.d<r.d&&z.d>=T)r.d=z.d;
-      if(z.t!=='min'){r.extra+=z.a;if(z.pre)r.pre=true;return}
-      if(i||on)r.miss+=Math.max(0,z.a-z.pay);if(z.from<i){r.late+=z.a;if(r.from==null)r.from=z.from}else r.min+=z.a;
-      if(z.due&&(!r.due||z.due<r.due))r.due=z.due;if(z.once)r.once=true});
-    o.debts=Object.values(g).filter(r=>r.a>=1).sort((a,b)=>(b.late>0)-(a.late>0)||a.d-b.d);
-    o.tDebt=sum(o.debts,r=>r.a);L.push(o);
+    if(!i&&!on)net=Math.max(0,net);
+    o.used=0;o.usedFrom=[];o.aside=0;let lack=Math.max(0,-net);o.free=Math.max(0,net);
+    for(let j=i-1;j>=(on?0:1)&&lack>0.5;j--){const u=Math.min(L[j].free,lack);if(u<1)continue;L[j].free-=u;L[j].aside+=u;L[j].asideFor=L[j].asideFor||o.name;lack-=u;o.used+=u;o.usedFrom.unshift(L[j].name)}
+    /* fijos que no cupieron en meses anteriores */
+    if(carry>0.5)o.debts.unshift({id:'fix',name:'Gastos fijos',a:carry,min:0,extra:0,late:carry,from:i-1,pre:false,miss:Math.min(carry,lack),pay:carry-Math.min(carry,lack),d:o.st,due:null,once:false,fix:1});
+    carry=lack>0.5?lack:0;
+    o.short=sum(o.debts,w=>w.fix?0:w.miss)+carry;o.old=sum(o.debts,w=>w.late);
+    o.debts.sort((a,b)=>(b.late>0.5)-(a.late>0.5)||a.d-b.d);o.tDebt=sum(o.debts,w=>w.a);L.push(o);
   }
   L.forEach(o=>{o.owe=o.lExp+o.tDebt;o.left=o.short>0.5?-o.short:o.free;o.who=o.debts.length+o.nOpen});
   return p.lg=L;
 }
 const calMonth=(p,i)=>ledger(p)[i];
 function projection(p){
-  const T=t0(),y=T.getFullYear(),m=T.getMonth(),L=dim(y,m),td=T.getDate();let b=+S.settings.cash||0;
-  for(let dd=td;dd<=L;dd++){const d=new Date(y,m,dd);S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))b+=amtOn(x,d)})}
-  S.expenses.forEach(x=>{if(Math.min(+x.day,L)>=td&&!isGot(x,onDay(y,m,+x.day)))b-=+x.amount});
-  p.sched.forEach(it=>{if(it.date.getMonth()===m&&it.date.getFullYear()===y&&!S.paid[pkey(it)])b-=it.amount});
-  return b-p.spend*(L-td+1)/L;
+  const T=t0(),y=T.getFullYear(),m=T.getMonth(),L=dim(y,m),c=baseMonth(0);
+  return(+S.settings.cash||0)+c.lInc-c.lExp-sum(payPlan(p.ava).filter(o=>o.d.getMonth()===m&&o.d.getFullYear()===y),o=>o.a)-p.spend/p.E*(L-T.getDate()+1);
 }
 /* a quién pagarle con lo que tienes HOY en débito: primero lo que vence antes de tu próximo cobro,
    luego se aparta tu gasto diario, y lo que sobra va de extra a la primera de tu orden */
@@ -967,8 +948,8 @@ function payNow(p){
   const T=t0(),cash=+S.settings.cash||0,tm=addDays(T,1);
   const next=S.incomes.map(x=>({x,d:incNext(x,tm)})).filter(z=>z.d).sort((a,b)=>a.d-b.d)[0]||null,hz=next?Math.min(30,diff(T,next.d)):30;
   const all=[];
-  p.sched.forEach(it=>{const k=pkey(it);if(it.type!=='min'||S.paid[k])return;const from=it.cut&&it.cut>=T?addDays(it.cut,1):null;
-    all.push({kind:'min',id:it.id,k,name:it.name,amount:it.amount,due:it.due,once:it.once,from})});
+  p.sched.forEach(it=>{const k=pkey(it);if(it.type!=='min'||it.paid)return;const from=it.cut&&it.cut>=T?addDays(it.cut,1):null;
+    all.push({kind:'min',id:it.id,k,name:it.name,amount:it.amount+it.short,due:it.due,once:it.once,from})});
   S.expenses.forEach(x=>{const l=lateOf(x),n=incNext(x);if(l)all.push({kind:'exp',id:x.id,name:x.name,amount:+x.amount,due:l,late:true});
     if(n&&diff(T,n)<=35)all.push({kind:'exp',id:x.id,name:x.name,amount:+x.amount,due:n})});
   const must=all.filter(o=>diff(T,o.due)<=hz).sort((a,b)=>a.due-b.due||(a.kind==='min'?-1:1));
@@ -1266,7 +1247,7 @@ function renderHoy(p){
   const gap=-p.surplus-(S.settings.cashOn?Math.max(0,+S.settings.cash||0):0),one=p.debts.some(d=>d.once&&firstM(d)===1);
   if(gap>0.5)h+=`<div class="card"><div class="alert">${ic('alert',20)}<div>${one?`En los próximos 30 días te faltan <b class="r">${money(gap)}</b> para cubrir fijos y pagos, porque te toca un pago único.`:`Tus fijos y mínimos superan tus ingresos por <b class="r">${money(gap)}</b> en los próximos 30 días. Ajusta en Flujo.`}</div></div></div>`;
   const day=p.free/p.D,has=S.incomes.length>0,left=fd?Math.max(0,diff(T,fd)):0;
-  h+=backupH()+`<div class="sky"><div>${has?`<div class="l">Hoy puedes gastar</div><div class="big-n">${cu(Math.max(0,day))}</div><div class="s">${day>0?`${money(p.week)} esta semana`:'Este mes ya está todo comprometido'}</div>`
+  h+=backupH()+`<div class="sky"><div>${has?`<div class="l">Hoy puedes gastar</div><div class="big-n">${cu(Math.max(0,day))}</div><div class="s">${day>0?`${money(p.week)} esta semana`:'Por ahora ya está todo comprometido'}</div>`
     :`<div class="l" style="font-size:24px;line-height:1.25;max-width:260px">Agrega tus cobros y te digo cuánto puedes gastar</div><button class="go" data-act="add-inc">Agregar cobro</button>`}</div>
     ${S.debts.length?`<button class="end gl tap" data-act="tab" data-i="2"><div class="row"><span>${p.debts.length?fd?`<b>${left}</b> ${left===1?'día':'días'} para ser libre`:'Tu plan no termina la deuda':'<b>Eres libre</b> de deudas'}</span><span>${p.debts.length?pctD:100}%</span></div><div class="gp"><i style="width:${p.debts.length?Math.max(3,pctD):100}%"></i></div></button>`:''}</div>`;
   h+=diaryH()+todoH(p);
@@ -1276,14 +1257,15 @@ function renderHoy(p){
   const op=!!FO.hoy;h+=`<button class="more ${op?'op':''}" data-act="fold" data-k="hoy" data-o="${op?1:''}" aria-expanded="${op}">${op?'Ocultar mis números':'Ver mis números'}${ic('chev',16)}</button>`;
   if(!op){$('#v-hoy').innerHTML=h;return}
   h+=debitH(p)+monthCardH(p);
-  const tot=Math.max(p.inc,p.fix+p.budget+p.spend,1);
+  const tot=Math.max(p.fix+p.budget+p.spend+Math.max(0,p.keep),1),cN=S.settings.cashOn?+S.settings.cash||0:0;
   h+=`<div class="card">
-    <div class="k">Puedes gastar este mes</div>
+    <div class="k">Puedes gastar en 30 días</div>
     <div class="hero r">${cu(p.free)}</div>
     <div class="sub3"><div><span class="l">Esta semana</span><b>${mH(p.week)}</b></div><div><span class="l">Por día</span><b>${mH(p.free/p.D)}</b></div>${S.settings.cashOn?`<div><span class="l">Fin de mes</span><b class="${bal<0?'red':''}">${mH(bal)}</b></div>`:`<button data-act="cash" style="text-align:left"><span class="l">Fin de mes</span><b class="blue" style="font-size:15px;line-height:23px">Pon tu saldo</b></button>`}</div>
-    <div class="stack"><i style="flex:${p.fix/tot};background:#8E8E93"></i><i style="flex:${p.budget/tot};background:var(--red)"></i><i style="flex:${p.toGoals/tot};background:var(--green)"></i><i style="flex:${p.free/tot};background:var(--blue)"></i></div>
+    <div class="stack"><i style="flex:${p.fix/tot};background:#8E8E93"></i><i style="flex:${p.budget/tot};background:var(--red)"></i><i style="flex:${p.toGoals/tot};background:var(--green)"></i><i style="flex:${p.free/tot};background:var(--blue)"></i><i style="flex:${Math.max(0,p.keep)/tot};background:var(--fill,#D1D1D6);opacity:.5"></i></div>
     <div class="legend"><span><i class="dot" style="background:#8E8E93"></i>Fijos<b>${mH(p.fix)}</b></span><span><i class="dot" style="background:var(--red)"></i>Deudas<b>${mH(p.budget)}</b></span>
       <span><i class="dot" style="background:var(--green)"></i>Metas<b>${mH(p.toGoals)}</b></span><span><i class="dot" style="background:var(--blue)"></i>Libre<b>${mH(p.free)}</b></span></div>
+    <div class="small" style="margin-top:12px;line-height:1.4">${cN>0?`Tienes ${money(cN)} y te caen ${money(p.inc)}`:`Te caen ${money(p.inc)}`}. Después de todo lo de arriba ${p.keep<-0.5?`<span class="red">te faltan ${money(-p.keep)}</span>`:`${cN>0||S.settings.cashOn?'se quedan en tu débito':'quedan apartados'} <b>${money(Math.max(0,p.keep))}</b>${p.keep>0.5&&p.debts.length?', guardados para pagos que vienen':''}`}.</div>
     ${!p.G.ok?`<div class="small" style="margin-top:12px;line-height:1.4">Alguna meta no llega a su fecha con tu plan actual. Revísala en Metas.</div>`:''}
   </div>`;
   $('#v-hoy').innerHTML=h;
@@ -1292,17 +1274,19 @@ function renderHoy(p){
 /* ================= Flujo ================= */
 let tlOpen=false;
 function renderFlujo(p){
-  const T=t0(),N=31,ev=[];
+  const T=t0(),N=p.E,ev=[];S.expenses.forEach(x=>{if(lateOf(x))ev.push({k:0,d:T,name:x.name,amt:-x.amount,type:'exp',sub:'<span class="red">Gasto fijo atrasado</span>'})});
   for(let k=0;k<N;k++){const d=addDays(T,k),L=dim(d.getFullYear(),d.getMonth()),dd=d.getDate();
     S.incomes.forEach(x=>{if(incOn(x,d)&&!isGot(x,d))ev.push({k,d,name:x.name,amt:amtOn(x,d),type:'inc',sub:freqOf(x)==='once'?'Cobro único':freqOf(x)==='biweek'?'Quincena':'Cobro'})});
     S.expenses.forEach(x=>{if(Math.min(+x.day,L)===dd&&!isGot(x,d))ev.push({k,d,name:x.name,amt:-x.amount,type:'exp',sub:'Gasto fijo'})})}
-  p.sched.forEach(it=>{const k=diff(T,it.date);if(k<N&&!S.paid[pkey(it)])ev.push({k,d:it.date,name:it.name,amt:-it.amount,type:'debt',sub:it.type==='min'?'Pago mínimo':'Abono extra'})});
+  p.sched.forEach(it=>{const k=diff(T,it.date);if(k<N&&!it.paid&&it.amount>=0.5)ev.push({k,d:it.date,name:it.name,amt:-it.amount,type:'debt',sub:it.type==='min'?it.once?'Pago único':it.amount>it.mn+0.5?'Mínimo + extra':'Pago mínimo':'Abono extra'})});
   const groups=[];ev.sort((a,b)=>a.k-b.k||b.amt-a.amt).forEach(e=>{let g=groups[groups.length-1];if(!g||g.k!==e.k){g={k:e.k,d:e.d,items:[]};groups.push(g)}g.items.push(e)});
-  let run=+S.settings.cash||0;groups.forEach(g=>{run+=sum(g.items,x=>x.amt);g.bal=run});
+  let run=S.settings.cashOn?+S.settings.cash||0:0;groups.forEach(g=>{run+=sum(g.items,x=>x.amt);g.bal=run});
   const shown=tlOpen?groups:groups.slice(0,3);
   let h=header('Flujo');
-  h+=`<div class="card"><div class="k">Libre en los próximos 30 días</div><div class="hero r ${p.surplus<0?'red':''}">${cu(p.surplus)}</div>
-    <div class="small" style="font-size:15px;margin-top:6px;line-height:1.4">Entran <b class="green">${money(p.inc)}</b> y ya tienes comprometidos ${money(p.fix+p.mins)}.</div></div>`;
+  const cN=S.settings.cashOn?+S.settings.cash||0:0,fl=(l,v,c='')=>`<div class="row" style="margin-top:8px;font-size:15px"><span class="muted">${l}</span><b class="r ${c}">${v}</b></div>`;
+  h+=`<div class="card"><div class="k">Te queda en 30 días</div><div class="hero r ${p.end<0?'red':''}">${cu(p.end)}</div>
+    <div class="small" style="font-size:15px;margin:6px 0 4px;line-height:1.4">Después de tus gastos fijos y los pagos de tu plan. De ahí salen tus gastos${S.goals.length?' y metas':''}: ${money(p.spend)}.</div>
+    ${cN?fl('Tienes hoy',money(cN)):''}${fl('Te cae','+'+money(p.inc),'green')}${fl('Gastos fijos','−'+money(p.fix))}${fl('Deudas','−'+money(p.budget))}</div>`;
   /* mes a mes, de calendario: cada uno se abre con su desglose */
   h+=`<div class="sec"><h2>Lo que viene</h2><button class="lnk" data-act="cash" style="font-size:15px">Débito ${money(+S.settings.cash||0)}</button></div><div class="list">`;
   if(!groups.length)h+=`<div class="empty">${ic('cal',34)}Agrega ingresos y gastos para ver tu calendario de dinero.</div>`;
@@ -1354,22 +1338,22 @@ function renderDeudas(p){
   const opts=planOptions(p),plan=+S.settings.plan||0;
   if(opts.length){
     const optRow=(o,on)=>`<button class="li" data-act="plan" data-v="${o.v}"><span class="chk ${on?'on':''}">${ic('check',16)}</span>
-      <div class="main"><div class="t">${o.end?cap(spanTxt(o.end)):`${o.n} ${o.n===1?'mes':'meses'}`}</div>${o.fastest?'<div class="s"><b class="green">Lo más rápido</b></div>':''}<div class="s">Este mes pagas ${money(o.pay)} · te quedan ${money(o.left)}</div></div>
+      <div class="main"><div class="t">${o.end?cap(spanTxt(o.end)):`${o.n} ${o.n===1?'mes':'meses'}`}</div>${o.fastest?'<div class="s"><b class="green">Lo más rápido</b></div>':''}<div class="s">En 30 días pagas ${money(o.pay)} · puedes gastar ${money(o.left)}</div></div>
       <div class="v">${o.end?`${o.end.getDate()} ${fMY(o.end)}`:''}<div class="s">${money(o.int)} interés</div></div></button>`;
-    const extra=`<div class="sub3" style="margin:0 20px 16px"><div><span class="l">Al mes</span><b>${mH(p.budget)}</b></div><div><span class="l">Interés</span><b>${p.ava.done?mH(p.ava.interest):'—'}</b></div><div><span class="l">Ahorras</span><b class="green">${p.saved>0.5?mH(p.saved):'—'}</b></div></div>`;
+    const extra=`<div class="sub3" style="margin:0 20px 16px"><div><span class="l">En 30 días</span><b>${mH(p.budget)}</b></div><div><span class="l">Interés</span><b>${p.ava.done?mH(p.ava.interest):'—'}</b></div><div><span class="l">Ahorras</span><b class="green">${p.saved>0.5?mH(p.saved):'—'}</b></div></div>`;
     let pl=`${extra}<div class="list">${opts.map(o=>optRow(o,plan===o.v)).join('')}
       <button class="li" data-act="plan" data-v="0"><span class="chk ${!plan?'on':''}">${ic('check',16)}</span><div class="main"><div class="t">Automático</div><div class="s">Pagas el ${S.settings.aggr}% de lo que te sobra (cámbialo en Ajustes)</div></div></button></div>`;
     if(plan>0&&!opts.some(o=>o.v===plan))pl+=`<p class="foot">${p.planInfo&&p.planInfo.tight?`<span class="red">Con tus ingresos actuales ya no alcanzas a terminar en ${plan} meses.</span> Se usa todo tu sobrante.`:`Tu plan de ${plan} meses sigue activo.`} Elige otra opción si quieres ajustarlo.</p>`;
-    else pl+=`<p class="foot">Las opciones usan lo que de verdad entra cada mes (mira "Mes a mes" en Flujo). El pago cambia según lo que ganes ese mes; "te quedan" es para gastar y para tus metas.</p>`;
+    else pl+=`<p class="foot">Las opciones usan lo que de verdad entra cada mes (mira "Mes a mes" en Flujo). El pago cambia según lo que ganes ese mes; "puedes gastar" incluye lo de tus metas.</p>`;
     h+=fold('plan','¿Cuándo quieres terminar?',`${plan?'':'Automático · '}${fd?(x=>x==='hoy'?'hoy':`en ${x}`)(spanTxt(fd)):'no se termina'}`.replace(/^./,c=>c.toUpperCase()),pl);
   }
   if(p.sched.length){
     let pc=`<div class="list">`;
-    pc+=p.sched.map(it=>{const k=pkey(it),pd=S.paid[k],on=!!pd,amt=pd&&typeof pd==='object'?pd.amt:it.amount;
-      const sub=on?'Pagado · ya se restó del saldo':it.type==='min'&&it.due<t0()?`<span class="red">Venció el ${fD(it.due)}</span>`:!it.ok&&!S.settings.cashOn?`${it.due?`Límite ${fD(it.due)} · cae`:'Cae'} antes de tus cobros, pon tu saldo en Hoy`:!it.ok?`<span class="red">Flujo insuficiente${it.due?` antes del ${fD(it.due)}`:' en los próximos días'}</span>`:it.type==='min'?it.once?`Pago único · límite ${fD(it.due)}`:`Mínimo · límite ${fD(it.due)}`:`${it.type==='extra'&&!(+(S.debts.find(d=>d.id===it.id)||{}).due>0)?'Abono':'Abono extra'}${it.beforeCut?` · antes del corte`:''}`;
-      return`<div class="li ${on?'done':''}"><button class="chk ${on?'on':''}" data-act="paid" data-k="${esc(k)}" data-id="${it.id}" data-amt="${Math.round(it.amount)}" aria-label="Marcar pagado">${ic('check',16)}</button>
+    pc+=p.sched.map(it=>{const k=pkey(it),on=!!it.paid,amt=it.amount+it.short;
+      const sub=on?'Pagado · ya se restó del saldo':it.type==='min'&&it.due<t0()?`<span class="red">Venció el ${fD(it.due)}</span>`:!it.ok&&!S.settings.cashOn?`${it.due?`Límite ${fD(it.due)} · cae`:'Cae'} antes de tus cobros, pon tu saldo en Hoy`:it.short>0.5?`<span class="red">Te faltan ${money(it.short)}${it.due?` para el ${fD(it.due)}`:''}</span>`:!it.ok?`<span class="red">Flujo insuficiente${it.due?` antes del ${fD(it.due)}`:' en los próximos días'}</span>`:it.type==='min'?it.once?`Pago único · límite ${fD(it.due)}`:`${it.amount>it.mn+0.5?`Mínimo ${money(it.mn)} + extra ${money(it.amount-it.mn)}`:'Mínimo'} · límite ${fD(it.due)}`:`${it.type==='extra'&&!(+(S.debts.find(d=>d.id===it.id)||{}).due>0)?'Abono':'Abono extra'}${it.beforeCut?` · antes del corte`:''}`;
+      return`<div class="li ${on?'done':''}"><button class="chk ${on?'on':''}" data-act="paid" data-k="${esc(k)}" data-id="${it.id}" data-amt="${it.type==='min'?Math.round(amt):Math.floor(amt+0.01)}"${it.type==='min'?'':' data-p="1"'} aria-label="Marcar pagado">${ic('check',16)}</button>
         <div class="main"><div class="t">${esc(it.name)}</div><div class="s">${sub}</div></div><div class="v">${mH(amt)}<div class="s">${it.ok?fD(it.date):''}</div></div></div>`}).join('');
-    pc+=`</div><p class="foot">Los mínimos caen entre el corte y la fecha límite, el primer día en que tus cobros alcanzan. Todo el extra va a la primera de tu orden. Al marcar un pago, se resta del saldo de esa deuda.</p>`;const np=p.sched.filter(it=>!S.paid[pkey(it)]).length;
+    pc+=`</div><p class="foot">Son los mismos pagos que ves en el calendario de cada deuda, de los próximos 30 días. Todo el extra va a la primera de tu orden. Al marcar un pago, se resta del saldo de esa deuda.</p>`;const np=p.sched.filter(it=>!it.paid).length;
     h+=fold('pagos','Pagos de este ciclo',np?`${np} por pagar`:'Todo pagado',pc);
   }
   if(p.later.length)h+=`<div class="sec"><h2>Más adelante</h2></div><div class="list">${p.later.map(x=>`<button class="li has-ic" data-act="debt" data-id="${x.d.id}"><span class="cic ${x.short>0.5?'r':'n'}">${ic('cal',17)}</span>
@@ -1512,7 +1496,7 @@ function animate(view){
   view.querySelectorAll('.pb i').forEach(el=>{const t=el.style.width;el.style.transition='none';el.style.width='0';el.getBoundingClientRect();el.style.transition='';requestAnimationFrame(()=>el.style.width=t)});
 }
 /* si una pantalla falla, las demás siguen y esa te enseña qué pasó: nunca más pantalla negra */
-const VERSION='3.4 · 23 dic 2026';
+const VERSION='3.5 · 23 dic 2026';
 let lastErr='';
 function errCard(title,e){console.error(e);lastErr=`Rumbo ${VERSION} · ${title}\n${e&&e.message||e}\n${String(e&&e.stack||'').split('\n').slice(0,4).join('\n')}`;
   return`<header class="hdr"><div><h1>${title}</h1></div></header><div class="card"><div class="alert">${ic('alert',20)}<div>Esta pantalla tuvo un error. Tus datos siguen guardados.</div></div>
@@ -1662,23 +1646,27 @@ function editItem(kind,id){
     onDelete:item?()=>{if(kind==='debt'||kind==='goal')(item.log||[]).forEach(l=>S.hist.push({d:l.d,a:+l.a||0,n:item.name,k:kind}));if(kind==='debt'&&+item.balance>0.5)S.settings.baseline=Math.max(0,(+S.settings.baseline||0)-item.orig);S[COLL[kind]]=arr.filter(x=>x.id!==id);save();render();toast('Eliminado')}:null});
 }
 const dayTxt=d=>{const n=diff(t0(),d);return n<=0?'Hoy':n===1?'Mañana':cap(fD(d))+(d.getFullYear()!==t0().getFullYear()?` ${d.getFullYear()}`:'')};
-const srcTxt=o=>o.src==='cash'?'De tu débito':o.src==='once'?'Pago único':o.src==='min'?'Pago mínimo':o.n.length?`Con tu cobro de ${o.n.slice(0,2).join(' y ')}`:'Con lo que te sobra';
+const srcTxt=o=>o.src==='cash'?'De tu débito':o.src==='once'?'Pago único':o.src==='min'?'Pago mínimo':'Abono';
 /* de dónde sale el dinero de un pago con fecha límite, y si ese día no alcanza, cuánto falta */
 function srcH(o,f){
-  if(!f||o.src==='inc'||o.src==='cash')return'';const ln=(a,b,c='')=>`<div class="s ${c}" style="display:flex;justify-content:space-between;gap:12px"><span>${a}</span><span class="r">${b}</span></div>`;
+  if(!f||(o.src==='cash'&&f.miss<=0.5&&f.parts.every(z=>z.cash)))return'';const ln=(a,b,c='')=>`<div class="s ${c}" style="display:flex;justify-content:space-between;gap:12px"><span>${a}</span><span class="r" style="white-space:nowrap">${b}</span></div>`;
   const nm=z=>z.cash?'Tu débito':`${esc(z.n)} · ${fD(z.d).toLowerCase()}`,P=f.parts.filter(z=>z.a>=0.5),e=f.late[f.late.length-1];
-  let h=P.length?`<div class="s" style="margin-top:6px">Sale de:</div>${P.map(z=>ln(nm(z),money(z.a))).join('')}`:'';
+  /* si de ese cobro solo se usa una parte, di cuánto te pagan completo y a dónde se va lo demás */
+  const rest=z=>{const l=z.l;if(z.cash||l.full-z.a<0.5)return'';const g={};l.uses.forEach(u=>{if(u.o===o.o0)return;const k=u.o&&u.o.id===o.id?`tu pago del ${fD(u.o.d).toLowerCase()}`:u.n;g[k]=(g[k]||0)+u.a});
+    const same=P.length+f.late.length?sum(l.uses.filter(u=>u.o===o.o0),u=>u.a)-z.a:0;if(same>0.5)g['este mismo pago']=same;if(l.a>0.5)g['lo que te sobra']=l.a;
+    const E=Object.entries(g).filter(([,v])=>v>=0.5).sort((a,b)=>b[1]-a[1]);return E.length?`<div class="s" style="font-size:13px;opacity:.8;margin:1px 0 5px">Lo demás: ${E.map(([k,v])=>`${esc(k)} ${money(v)}`).join(', ')}</div>`:''};
+  let h=P.length?`<div class="s" style="margin-top:6px">Sale de:</div>${P.map(z=>ln(nm(z),!z.cash&&z.l.full-z.a>=0.5?`${money(z.a)} de ${money(z.l.full)}`:money(z.a))+rest(z)).join('')}`:'';
   if(f.miss>0.5)h+=S.settings.cashOn?ln('Te falta ese día',money(f.miss),'red')+(e?`<div class="s">${sum(f.late,z=>z.a)>=f.miss-0.6?'Lo completas':'Sigue llegando'} con ${esc(e.n)} el ${fD(e.d).toLowerCase()}. Mueve la fecha o consigue esa parte antes.</div>`:''):'<div class="s">Pon tu débito en Hoy para ver si te alcanza.</div>';
   return h}
 /* día por día: cuánto abonas, de dónde sale y cuánto te queda */
 function planH(d,p,all){
   const L=payPlan(p.ava).filter(o=>o.id===d.id);if(!L.length)return'';const FD=fundPlan(p.ava);
   if(!p.ava.done)return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><p class="hint">Con tu plan actual esta deuda no se termina, así que todavía no hay fechas que mostrar.</p>`;
-  const tot=sum(L,o=>o.a),int=tot-d.balance;let r=tot;const R=L.map(o=>{r-=o.a;return{...o,r:Math.max(0,r),f:FD.get(o)}}),V=all?R:R.slice(0,6);
+  const tot=sum(L,o=>o.a),int=tot-d.balance;let r=tot;const R=L.map(o=>{r-=o.a;return{...o,o0:o,r:Math.max(0,r),f:FD.get(o)}}),V=all?R:R.slice(0,6);
   /* con cuánto te quedas hoy si sigues el plan, contando todas tus deudas */
   const out=sum(payPlan(p.ava).filter(o=>o.src==='cash'&&diff(t0(),o.d)===0),o=>o.a),nx=S.incomes.map(x=>incNext(x,addDays(t0(),1))).filter(Boolean).sort((a,b)=>a-b)[0];
   const warn=R[0].src==='cash'?`<p class="hint">Si haces ${out>R[0].a+1?`los abonos de hoy (${money(out)} entre todas tus deudas)`:'este abono hoy'}, te quedan <b>${money(Math.max(0,(+S.settings.cash||0)-out))}</b> en débito${nx?` hasta tu cobro del ${fD(nx).toLowerCase()}`:''}. Si necesitas más, sube "Guardar para mis gastos" en Ajustes.</p>`:'';
-  return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><div class="form">${V.map(o=>`<div class="li"${srcH(o,o.f)?' style="align-items:flex-start"':''}><span class="cic ${o.src==='inc'?'g':'n'}">${ic(o.src==='inc'?'inc':o.src==='cash'?'bank':'card',17)}</span><div class="main"><div class="t">${dayTxt(o.d)}</div><div class="s">${esc(srcTxt(o))}</div><div class="s">${o.r<1?(S.settings.cashOn&&o.f&&o.f.miss>0.5?'Con esto la liquidas':'<b class="green">Queda liquidada</b>'):`Quedas debiendo ${money(o.r)}`}</div>${srcH(o,o.f)}</div><div class="v">${mH(o.a)}</div></div>`).join('')}${R.length>V.length?`<button class="fr btn" id="dAll"><span>Ver los ${R.length} pagos</span>${ic('chev',18)}</button>`:''}</div>
+  return`<div class="grp" style="padding:0 4px 8px">Tu calendario de pagos</div><div class="form">${V.map(o=>`<div class="li"${srcH(o,o.f)?' style="align-items:flex-start;flex-wrap:wrap"':''}><span class="cic ${o.src==='inc'?'g':'n'}">${ic(o.src==='inc'?'inc':o.src==='cash'?'bank':'card',17)}</span><div class="main"><div class="t">${dayTxt(o.d)}</div><div class="s">${esc(srcTxt(o))}</div><div class="s">${o.r<1?(S.settings.cashOn&&o.f&&o.f.miss>0.5?'Con esto la liquidas':'<b class="green">Queda liquidada</b>'):`Quedas debiendo ${money(o.r)}`}</div></div><div class="v">${mH(o.a)}</div>${(x=>x?`<div style="flex:0 0 100%;box-sizing:border-box;padding-left:46px">${x}</div>`:'')(srcH(o,o.f))}</div>`).join('')}${R.length>V.length?`<button class="fr btn" id="dAll"><span>Ver los ${R.length} pagos</span>${ic('chev',18)}</button>`:''}</div>
     ${warn}<p class="hint">${int>1?`Incluye ${money(int)} de interés estimado. `:''}${S.settings.cashOn?'Se ajusta solo cuando cambian tu débito, tus cobros o tus gastos.':'Pon tu débito en Hoy, "Ver mis números", para que también cuente.'}</p>`;
 }
 function debtDetail(id,all){
@@ -1689,7 +1677,7 @@ function debtDetail(id,all){
         <div style="margin:18px 0 0">${pbar(pctOf(d),'xl')}</div>
         <div class="pf" style="text-align:left"><div><span class="l">Llevas pagado</span><b class="green">${mH(paidOf(d))}</b></div><div style="text-align:center"><span class="l">Avance</span><b>${pctTxt(d)}%</b></div><div><span class="l">Debías</span><b>${mH(d.orig)}</b></div></div></div>
       ${done?'':planH(d,p,all)}
-      ${done?'':`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Lugar en tu orden</span><b>${rank+1} de ${p.list.length}</b></div><div class="stat"><span class="l">Este mes</span><b>${mH(p.first30[id]||0)}</b></div><div class="stat"><span class="l">Liquidas</span><b style="font-size:18px">${mo?(x=>`${x.getDate()} ${fMY(x)}`)(payoffDate(d,mo,p.ava)):'—'}</b></div><div class="stat"><span class="l">Tasa anual</span><b>${+d.apr>0?kgs(d.apr)+'%':'Sin interés'}</b></div>
+      ${done?'':`<div class="stats" style="margin-top:0"><div class="stat"><span class="l">Lugar en tu orden</span><b>${rank+1} de ${p.list.length}</b></div><div class="stat"><span class="l">En ${MONL[t0().getMonth()]}</span><b>${mH((calMonth(p,0).debts.find(z=>z.id===id)||{}).pay||0)}</b></div><div class="stat"><span class="l">Liquidas</span><b style="font-size:18px">${mo?(x=>`${x.getDate()} ${fMY(x)}`)(payoffDate(d,mo,p.ava)):'—'}</b></div><div class="stat"><span class="l">Tasa anual</span><b>${+d.apr>0?kgs(d.apr)+'%':'Sin interés'}</b></div>
         <div class="stat"><span class="l">${d.once?'Pago único':'Próximo pago'}</span><b style="font-size:18px">${dueOf(d)?`${dueOf(d).getDate()} ${fMY(dueOf(d))}`:'Sin fecha'}</b></div><div class="stat"><span class="l">${d.once?'Se paga':dKind(d)==='card'?'Mínimo':'Pago al mes'}</span><b>${d.once?mH(d.balance):+d.min>0?mH(Math.min(d.min,d.balance)):'—'}</b></div></div>`}
       ${u?`<div class="warn" style="margin:0 4px 16px">${ic('alert',16)}<div>Tu mínimo no cubre el interés del mes (unos ${money(u.int)}). Paga más que eso o la deuda crece.</div></div>`:''}
       <div class="btns">${done?'':`<button class="btn-p" id="dPay">${hoy?`Abonar ${money(hoy)} hoy`:'Abonar'}</button>`}${!done&&rank>0?'<button class="btn-s" id="dTop">Pagar esta primero</button>':''}<button class="btn-s" id="dEdit">Editar deuda</button></div>
